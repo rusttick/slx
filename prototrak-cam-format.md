@@ -165,14 +165,14 @@ nothing guarantees each feature was tested on an SLX.
     format is optional and off by default.
   - `isReversed()` swaps G02/G03 for a FRONT post, because mirroring X reverses the sense.
   - A `reverseArcDirection` property exists to flip this again, which suggests some machines
-    or setups needed it. Still test it (machine test T02).
+    or setups needed it. Still test it (machine test CT03).
 - **Compensation.** G41/G42 are written with the motion block, and swapped when `isReversed()`.
   The header writes `G98 G40`.
 - **Numbers.** 4 decimals in inch, 3 in mm, with a decimal point always. Feed uses 4/5 decimals.
   `minimumChordLength` is 0.25 mm.
 - **Comments.** `(UPPERCASE TEXT)`, filtered to the characters ` A-Z 0-9 . , = _ -`; parentheses
   are stripped from the text. Comments are written in the header, per operation, and at tool
-  changes. So the converter probably tolerates comments; test T00/T01 confirms it.
+  changes. So the converter probably tolerates comments; test CT00–CT02 confirms it.
 - **Sequence numbers.** `N` numbers on every block by default (start 10, increment 1).
 - **Program name.** Must be an integer (`programNameIsInteger`); it is written as a comment.
 - **Header.** `(program comment)`, then `G98 G40`, then `G20` or `G21`.
@@ -208,20 +208,20 @@ nothing guarantees each feature was tested on an SLX.
    - The event prompts say 1 = ID, 2 = OD; the sample program says "Side 1 for inside".
    - The Autodesk post uses `SI1` external, `SI0` internal, agreeing with the table.
 
-   *Likely resolved in favour of the table*; confirm with T05.
-2. **`SP 01` spacing.** The Autodesk post writes `SP01`. *Likely a manual typo*; confirm with T05.
+   *Likely resolved in favour of the table*; confirm with CT06.
+2. **`SP 01` spacing.** The Autodesk post writes `SP01`. *Likely a manual typo*; confirm with CT06.
 3. **XE absolute vs incremental.** The Autodesk post writes XE as an absolute diameter with
    `A`. *Use absolute.* Whether incremental (`I` suffix) works is untested, and not needed.
-4. **I scaling.** The Autodesk post uses radius. *Likely radius*; confirm with T03. An earlier
+4. **I scaling.** The Autodesk post uses radius. *Likely radius*; confirm with CT04. An earlier
    unverified forum snippet ([Autodesk forum][af1]) claimed diameter; the post contradicts it.
 5. **G02/G03 direction.** The manual's ARC event says CW/CCW "looking down from the top". With +X
    toward the operator and +Z right, the right-handed +Y points down, so ISO G02 (CW seen from
    +Y) looks CCW from above. The Autodesk post reverses for front posts and offers a toggle.
-   *Unresolved until T02.*
+   *Unresolved until CT03.*
 6. **Compensation mapping.** How G41/G42/G40 map to the event tool offset (right/left/centre),
    and whether tool-table R is applied under G40, is undocumented. An unverified forum snippet
    ([Autodesk forum][af2]) reports a part on size only after setting R = 0. *Unresolved until
-   T04.*
+   CT05.*
 7. **Feed limits.** §5.10 says 0.1–100 ipm, the event prompts say 0.1–250 ipm, and the G98 note
    says 0.1–99.9 ipm. Keep within 0.1–99.9 ipm until tested.
 8. **Section numbering** "13.12.2" inside 12.12: cosmetic.
@@ -229,11 +229,11 @@ nothing guarantees each feature was tested on an SLX.
    by the Autodesk post. G138 needs the Advanced Features Option. Test all three (T05–T07).
 10. **S vs SS** in G130: RPM vs surface speed. Threads are RPM only.
 11. **Comments, N numbers, `;`:** not in the manual; the Autodesk post uses comments and N
-    numbers. *Likely fine*; T00/T01 confirm.
+    numbers. *Likely fine*; CT00–CT02 confirm.
 12. **What G00/G01/G02 become.** Presumably POSN, TURN and ARC events, connective where endpoints
-    coincide. *Unresolved until T01.*
+    coincide. *Unresolved until CT01.*
 13. **Arc consistency tolerance.** How far the start and end radii about the I/K centre may
-    disagree after rounding before the control rejects or alters the arc. Undocumented; T03 probes
+    disagree after rounding before the control rejects or alters the arc. Undocumented; CT04 probes
     it.
 
 [af1]: https://forums.autodesk.com/t5/fusion-manufacture/prototrak-turn-lathe-post-processor/m-p/6656830
@@ -245,7 +245,8 @@ summaries only.
 ## 7. Blending and transitions between turning events
 
 The user recalled "some concept of configurable blending or transitioning between turning
-events". What the available documents show:
+events", and later confirmed that **Conrad** is what they had in mind. What the available
+documents show:
 
 - **No blending, look-ahead, smoothing or corner-tolerance setting** appears in the SLX lathe
   manual. A search of the text for blend, smooth, transition, look ahead, accel, corner and
@@ -274,7 +275,7 @@ Assessment for this project:
   *identical* endpoint coordinates. Arcs must stay consistent with their I/K centre. Otherwise the
   control may treat the events as non-connective (an inserted rapid, broken compensation) or
   reject the arc. The emitter must round the vertex chain once, then derive arc centres from the
-  rounded endpoints. T01/T03 measure the control's behaviour.
+  rounded endpoints. CT01/CT04 measure the control's behaviour.
 - **Conrad and chamfer** would let a model fillet or chamfer appear as an attribute instead of an
   extra event. That makes programs shorter and easier to audit. But no `.CAM` code is documented
   for them, so they are reachable only through `.PT4` generation. Ignore them for `.CAM`;

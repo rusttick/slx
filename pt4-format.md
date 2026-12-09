@@ -50,17 +50,21 @@ Risks:
 - A malformed file could load with wrong values rather than fail. Any `.PT4` emitter needs a
   round-trip check at the control: open, LOOK, compare with an independent rendering.
 
-## How to learn it (machine tests P1–P3)
+## How to learn it (machine tests PT1–PT4)
 
-These tests are in `machine-tests/README.md`:
+These are in section PT of `machine-tests/CHECKLIST.md`:
 
-1. **P1:** program a few small conversational programs by hand at the control. Each covers one
-   event type with distinctive values (for example X 1.2345, Z −0.6789), so fields can be found
-   in the file. Save each as `.PT4` and copy it back here.
-2. **P2:** save the same programs with every other Save As format the control offers. If one of
-   them is a G-code or CAM format, it shows SWI's own event-to-G-code mapping.
-3. **P3:** open each converted `.CAM` test file, then Save As `.PT4`. This gives `.CAM` →
-   event → `.PT4` triples for comparison.
+1. **Hand-programmed programs with distinctive values**, saved as `.PT4`, so that fields can be
+   found in the file:
+   - PT1: POSN, TURN with Conrad, TURN with chamfer, ARC;
+   - PT2: standard and custom threads, outside and inside;
+   - PT3: the manual's sample program, including a CYCLE;
+   - PT4: GROOVE, REPEAT, TAP.
+2. **Each program saved again in every other Save As format.** If one of them is a G-code or CAM
+   format, it shows SWI's own event-to-G-code mapping, including how Conrad is written.
+3. **PT1 re-saved in metric mode**, to see whether `.PT4` stores units.
+4. **Every converted `.CAM` test file also saved as `.PT4`** (procedure step P8). This gives
+   `.CAM` → event → `.PT4` triples for comparison.
 
 Once samples exist, this document will hold the record grammar, with each field traced to a
 sample file under `machine-tests/results/`.

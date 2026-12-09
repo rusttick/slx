@@ -28,7 +28,7 @@
                                        → "neutral run engine" → .PT4 events (editable)
 ```
 
-## FreeCAD CAM (FreeCAD/src/Mod/CAM)
+## FreeCAD CAM (downloads/FreeCAD/src/Mod/CAM)
 
 - **Path model.** `Path.Command(name, {param: float})` plus `Annotations`. Coordinates are always
   in internal units (mm). In `CAM/App/Command.cpp`:
@@ -75,7 +75,7 @@
   such as ball-screw grooves. Part `Helix` + sweep is the Part-workbench equivalent. There is no
   dedicated external-thread feature in PartDesign.
 
-## TurningAddon v6.1 (TurningAddon/)
+## TurningAddon v6.1 (downloads/TurningAddon/)
 
 The lathe operations for FreeCAD CAM. Its rule in `.github/instructions/contribution.instructions.md`
 is "All operations must use LibLathe to generate G-code." That rule matters for any change that

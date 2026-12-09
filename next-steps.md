@@ -1,33 +1,38 @@
 # Open questions and work plan
 
-## 1. Before the machine session (pending the user's answers)
+## 1. Answers recorded before the first machine session
 
-Clarifying questions for the test programs. They are asked in the conversation, and the answers
-will be recorded here:
-
-- Q1. Units mode at the control for the session (inch, metric, or both).
-- Q2. Options active, if already known (Service Code 318): Advanced Features, DXF converter,
-  others. Otherwise the checklist captures them as step S1.
-- Q3. View-only tests (open, LOOK, TOOL PATH, event list), or also motion in air?
-- Q4. Tools in the tool table for the session: numbers, types, and nose radii.
-- Q5. File transfer (USB stick?), file naming, and how results come back (photos, saved
-  `.PT4` files).
-- Q6. Header comments in every file, or a comment-free baseline file first?
-- Q7. Time available at the machine, which sets the priority order.
-- Q8. Where the "blending" feature was seen, if remembered.
+- **Units:** both. FreeCAD and the control support both, so every test runs in inch and in
+  metric (decision D9).
+- **Options:** unknown. The checklist's section S includes a definitive check: the Service Code
+  318 screen, Options On/Off, and functional signs such as the RPM/SURFACE SPEED prompt, the
+  EVENT COMMENTS prompt, the VERIFY PART key and the ACAD DXF entry.
+- **Motion:** tests are view-only. Any motion is marked OPTIONAL RUN (decision D10).
+- **Tools:** test tools are T10 and up, with explicit setup steps in the checklist.
+- **Comments:** instructions in header comments are fine. CT02 measures which comments reach the
+  UI and how many characters show, so comments can carry real information later.
+- **Time:** as long as it takes.
+- **Threads:** any normal 60° thread. 1.000-8 UNC and M24×3 are used.
+- **Transfer:** USB stick only. There is no network port on the lathe.
+- **Blending:** the feature remembered was Conrad (prototrak-cam-format.md §7).
 
 ## 2. Machine session
 
-Run `machine-tests/` in order and bring back `machine-tests/results/`.
+Follow `machine-tests/CHECKLIST.md`. Bring back `PTTESTS\OUT` and the photos into
+`machine-tests/results/`.
 
 ## 3. After the session
 
 1. Transcribe the results into `machine-tests/results/` and update:
    - prototrak-cam-format.md §6 (resolve contradictions);
    - pt4-format.md (grammar, if the `.PT4` samples are text);
-   - machine-workflow.md (compensation ownership, header checklist).
-2. Fix the dialect profile: arc direction, I scaling, comments, N numbers, SI encoding, thread
-   cycle choice.
+   - machine-workflow.md (compensation ownership, header checklist, comment design).
+2. Fix the dialect profile:
+   - arc direction, I scaling, SI encoding;
+   - comment policy and the visible comment length;
+   - N numbers;
+   - thread cycle choice;
+   - unit handling.
 3. Set up the repository skeleton and test layers 1–4 (testing-strategy.md). The machine
    findings become the first converter-model tests.
 4. Build the minimal vertical slice:

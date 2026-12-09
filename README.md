@@ -102,40 +102,57 @@ The brief in `instructions.md`, restated with the user's later answers folded in
   updated as the design firms up.
 - **D8. No ProtoTRAK offline software.** PT4OL needs old Windows developer tools, so everything
   that depends on the converter is tested on the machine itself.
+- **D9. Inch and metric are equal.** FreeCAD and the control both support both, so every feature
+  and every machine test works in both units.
+- **D10. Machine tests are view-only.** Any test that needs motion says so explicitly and is
+  optional. Test tools use numbers T10 and up so the user's own tool table is untouched.
 
 ## Directory map
 
-- `FreeCAD/`: FreeCAD source tree (version.json says 27.1.0dev). CAM is in
-  `FreeCAD/src/Mod/CAM`.
-- `TurningAddon/`: dubstar-04's Turning Addon v6.1 (requires FreeCAD 26.3 or later, plus
-  LibLathe).
-- `downloads/`: copies of external material, each fetched on 2026-12-08:
-  - `liblathe-main/`: LibLathe 0.6.1 source from GitHub `dubstar-04/LibLathe`, main branch;
-    `liblathe-main.tar.gz` is the archive.
-  - `autodesk/prototrak_turning.cps`: Autodesk's "ProtoTRAK Turning" post (vendor field
-    "Southwestern Industries", revision 44252, dated 2026-11-24), extracted from
-    <https://cam.autodesk.com/posts/post.php?name=prototrak+turning>.
-    `prototrak_turning_page.html` is the page it came from.
-  - `github/prototrak.cps`: an old (2011) HSMWorks "Generic ProtoTRAK GCD" post, from
-    <https://github.com/mtwebster/hsmworks-posts/blob/master/unused/prototrak.cps>.
-  - `swi/23576_manual.pdf`: SWI "The ProtoTRAK DXF Converter Operating Manual", P/N 23576,
-    version 051420, from
-    <https://www.southwesternindustries.com/media/manuals/23576_manual.pdf>.
-    `23576_manual.txt` is its text.
-- `reference/prototrak_trl_1630sx_manual.txt`: text of the lathe manual. Tables are scrambled
-  in the text; check the PDF for those.
-- `prototrak_trl_1630_sx_programming_manual.pdf`: SWI document 24494, version 032117. Page
-  numbers in these notes are the printed numbers; the PDF page is the printed page plus 4.
-- `machine-tests/`: the programs and checklist for the lathe.
+Committed:
+
+- `*.md` (this directory): the documents listed above.
+- `machine-tests/`: the lathe test set:
+  - `generate.py`: produces everything else in this folder;
+  - `cam/`: the generated `.CAM` programs;
+  - `CHECKLIST.md`: the printable run sheet;
+  - `LISTINGS.md`: every program, line by line;
+  - `results/`: photos and saved files from the machine.
+- `reference/prototrak_trl_1630sx_manual.txt`: `pdftotext -layout` text of the lathe manual, for
+  grep. Tables are scrambled in it; check the PDF. It is derived from a copyrighted SWI manual,
+  so keep the repository private, or move this file under `downloads/`, before publishing.
 - `instructions.md`: the original brief.
+
+Not committed (`downloads/` is git-ignored). Re-obtain from the sources below:
+
+- `downloads/FreeCAD/`: FreeCAD source tree, version.json 27.1.0dev. The exact commit was not
+  recorded. CAM lives in `downloads/FreeCAD/src/Mod/CAM`. Paths in these documents such as
+  `Path/Post/Processor.py`, `CAMTests/...` or `Machine/...` are relative to that CAM folder.
+- `downloads/TurningAddon/`: dubstar-04's Turning Addon v6.1
+  (<https://github.com/dubstar-04/TurningAddon>). It needs FreeCAD 26.3 or later, plus LibLathe.
+- `downloads/prototrak_trl_1630_sx_programming_manual.pdf`: SWI document 24494, version
+  032117. Page numbers in these notes are the printed numbers; the PDF page is the printed page
+  plus 4.
+- `downloads/liblathe-main/` and `liblathe-main.tar.gz`: LibLathe 0.6.1, GitHub
+  `dubstar-04/LibLathe`, main branch, fetched 2026-12-08.
+- `downloads/autodesk/prototrak_turning.cps`: Autodesk's "ProtoTRAK Turning" post (vendor field
+  "Southwestern Industries", revision 44252, dated 2026-11-24), extracted from
+  <https://cam.autodesk.com/posts/post.php?name=prototrak+turning>, which is saved as
+  `prototrak_turning_page.html`.
+- `downloads/github/prototrak.cps`: 2011 HSMWorks "Generic ProtoTRAK GCD" post, from
+  <https://github.com/mtwebster/hsmworks-posts/blob/master/unused/prototrak.cps>.
+- `downloads/swi/23576_manual.pdf` and `.txt`: SWI "The ProtoTRAK DXF Converter Operating
+  Manual", P/N 23576, version 051420, from
+  <https://www.southwesternindustries.com/media/manuals/23576_manual.pdf>.
 
 ## Status
 
 - Round 1: research, audit, analysis.
-- Round 2 (this one):
+- Round 2:
   - folded in the user's decisions;
   - found the Autodesk ProtoTRAK Turning post, which resolves several manual ambiguities;
   - researched `.PT4`, blending, and tool data standards;
   - started the machine test set.
+- Round 3: test set for the machine session (`machine-tests/`).
 
-No code has been changed in `FreeCAD/` or `TurningAddon/`.
+No code has been changed in the FreeCAD or TurningAddon sources.

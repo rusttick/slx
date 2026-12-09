@@ -21,7 +21,7 @@ Status: **draft, pending machine data.** Decisions D1–D8 are in README.md. Ite
     the fewest events, and output coordinates equal drawing coordinates.
   - FreeCAD-side: emit a pre-compensated path with G40 and R neutralised. Analytic offsets of
     lines and arcs are still exact arcs, so this also has no polylines.
-  - Settled by **T04**: how the converter maps G40/G41/G42 to the event tool offset, and whether
+  - Settled by **CT05**: how the converter maps G40/G41/G42 to the event tool offset, and whether
     R is applied under G40.
   - Leaning toward control-side, because the program then reads like the drawing.
 - **Roughing.** `.CAM` cannot create CYCLE events. Options:
@@ -29,15 +29,15 @@ Status: **draft, pending machine data.** Decisions D1–D8 are in README.md. Ite
     but give many events. Mitigate with grouping and comments.
   - Finishing only, with the roughing CYCLE programmed at the control. This conflicts with "no
     editing at the machine".
-  - `.PT4` generation, which gives a real CYCLE event. Settled by **P1–P3** (pt4-format.md).
+  - `.PT4` generation, which gives a real CYCLE event. Settled by **PT1–PT4** (pt4-format.md).
   - A separate roughing program file, so the audit of the finish program stays short.
 - **Thread cycle.** G137 (the control computes the minor diameter from pitch; form assumed),
   G138 (FreeCAD supplies the minor diameter; Advanced Features Option), or G92 (explicit passes,
   fixed defaults).
-  - Settled by: options present (Service Code 318); SI/SP/XE behaviour (**T05–T07**); the minor
-    diameter the control computes for a given pitch under G137 (**T05**).
+  - Settled by: options present (Service Code 318); SI/SP/XE behaviour (**CT06–CT08**); the minor
+    diameter the control computes for a given pitch under G137 (**CT06**).
 - **Arc direction and I scaling.** These are emitter settings, not design choices. Settled by
-  **T02/T03**.
+  **CT03/CT04**.
 
 ## 3. Draft architecture
 

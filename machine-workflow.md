@@ -58,7 +58,7 @@ tool offsets.** Sources are manual §5.9, §6.10, §10.2–10.8 and §11.2.
    radius, compensation side and orientation. The operator checks it against Set-Up → Tool
    Table.
 3. **One owner of nose compensation.** Either the control (G41/G42 plus finished geometry, R in
-   the tool table) or FreeCAD (G40 plus a pre-compensated path, R neutralised). Machine test T04
+   the tool table) or FreeCAD (G40 plus a pre-compensated path, R neutralised). Machine test CT05
    decides which works; the header comments then state the required R values.
 4. **Header checklist.** The post writes, as comments, every conversational setting the program
    assumes:
@@ -93,9 +93,9 @@ The user audits with LOOK and by reading the event list for critical coordinates
 improvements:
 
 - **Predictable event numbering.** With exact geometry, one `.CAM` block becomes one event
-  [inferred, T01]. The post can then label each motion block with the event number it will
+  [inferred, CT01]. The post can then label each motion block with the event number it will
   become, and a short purpose, in a comment, for example `(E07 OD 1.5000 SHOULDER Z2.5000)`.
-  The event list on the control can be checked line by line against the printout. T01 confirms
+  The event list on the control can be checked line by line against the printout. CT01 confirms
   whether event numbers can be predicted.
 - **Round numbers where the design has them.** Critical diameters and shoulders come straight
   from model dimensions. They are never derived from offsets, so they read as the drawing does

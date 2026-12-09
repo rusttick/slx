@@ -9,7 +9,7 @@ checklist of pitfalls the new design must avoid, notably A4, A5, A6, T1 and U1�
 Each step lists what is preserved and what is lost. Line references are to the trees in this
 directory.
 
-1. **FreeCAD solid → XZ section.** `TurningAddon/PathTurnScripts/PathTurnAddonHelpers.py`,
+1. **FreeCAD solid → XZ section.** `downloads/TurningAddon/PathTurnScripts/PathTurnAddonHelpers.py`,
    `getRotationalProfile()`.
    - The exact path keeps OCC `Line` and `Circle` edges exactly, converting arcs to bulge
      segments (`getSegmentsFromEdges`). Lines and arcs survive here.

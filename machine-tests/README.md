@@ -1,94 +1,85 @@
 # Machine tests for the ProtoTRAK SLX `.CAM` converter
 
-**Status: DRAFT.** The test list below is proposed. The `.CAM` files will be generated once the
-clarifying questions in `../next-steps.md` §1 are answered.
-
 ## Purpose
 
 Learn exactly how this control turns `.CAM` G-code into conversational events, and capture
 `.PT4` samples. Every result becomes an automated test at the desk (`../testing-strategy.md`), so
 the software can be designed without guessing.
 
-## Deliverables in this folder
+## Deliverables
 
-- `README.md`: this file. Process, safety, test list, and how to report results.
-- `CHECKLIST.md` (to be written): a one-page printable run sheet with a tick box and a notes
-  line per test.
-- `T00_*.CAM` … `T11_*.CAM` (to be written): one small program per question. Each file starts
-  with comment lines stating its purpose, setup, what to look at, and what to record. The
-  exception is the baseline T00, which has no comments; its instructions are in the checklist.
-- `results/` (filled in at and after the session):
-  - photos named `T03_events.jpg`, `T03_look.jpg`, and so on;
-  - saved `.PT4` files;
-  - `notes.md`.
+- `generate.py`: the single source for everything below. Edit it, then run
+  `python3 machine-tests/generate.py`. Never edit the generated files by hand.
+- `cam/*.CAM`: 81 programs, inch (`…IN.CAM`) and metric (`…MM.CAM`) versions of each test.
+  - The comment tests CT02A–D are inch only, because comments don't depend on units.
+  - Each file except CT00A/B starts with comment lines giving its purpose, setup and what to
+    record. Those comments use only the characters the Autodesk ProtoTRAK post allows (A–Z, 0–9,
+    space, `. , = _ -`).
+  - CT00A/B have no comments on purpose: they establish that the bare format opens.
+- `CHECKLIST.md`: the printable run sheet:
+  - **S**: survey the control, including a definitive check of which options are active;
+  - **T**: set up test tools T10–T15;
+  - **P**: the standard per-file procedure;
+  - one section per test, with blanks to fill in;
+  - **R**: the one OPTIONAL RUN;
+  - **PT**: hand-programmed `.PT4` captures;
+  - **Z**: restore the control afterwards.
+- `LISTINGS.md`: every program line by line, for reading beside the control.
+- `results/`: put photos, the saved `PTTESTS\OUT` files and any notes here after the session.
+
+## Process
+
+1. At home: copy `cam/` to the USB stick root as `PTTESTS`, create `PTTESTS\OUT`, and print
+   `CHECKLIST.md` and `LISTINGS.md`.
+2. At the control, follow `CHECKLIST.md` in order:
+   1. S, then T;
+   2. every test in INCH;
+   3. every test in MM;
+   4. CT12, then PT, then Z.
+3. Back home: copy `PTTESTS\OUT` and the photos into `results/`. Transcription and conclusions
+   happen here, then feed into the docs and the converter-model tests.
 
 ## Safety
 
-All `.CAM` tests are **view-only**: open the file, use LOOK, TOOL PATH and the event list, then
-save. Nothing is run in CNC or TRAKing mode unless a test says so explicitly. All coordinates are
-kept small and positive in Z, away from the chuck, in case one is ever run in air.
+Everything is view-only: open, preview, LOOK, TOOL PATH, save. No test needs the spindle, a
+part, or any CNC or TRAKing motion. The only motion in the whole checklist is section R
+(OPTIONAL RUN, an air run to see comments on the run screen). It is marked as such and is never
+required.
 
-## Process at the control
+## Test index
 
-1. **S1 – survey the control (no files needed).** Photograph:
-   - the software version (boot screen or SYS);
-   - Service Code 318 (options in black = active);
-   - SYS → Options On/Off (Service Code 334);
-   - the Open As and Save As format lists;
-   - any setting that looks like blending, smoothing or tolerance;
-   - Set-Up → Tool Table;
-   - Set-Up → REF POSN.
-2. **For each `.CAM` test:**
-   1. Program In/Out → Open, Open As = CAM (or the matching type), and open the file.
-   2. Note any error message word for word.
-   3. Program mode: page through the events and photograph each event screen, or the event
-      list.
-   4. LOOK, then LIST STEP; photograph.
-   5. Set-Up → TOOL PATH; photograph.
-   6. Program In/Out → Save as `.PT4`, named like the test (for example `T03.PT4`).
-3. **P1–P3 `.PT4` capture** (see `../pt4-format.md`):
-   - Hand-program a few small event programs with distinctive values, save each as `.PT4`, and
-     also in every other Save As format offered.
-4. Copy `results/` back here.
+- **CT00 baseline:** bare minimum (A) and Autodesk-style preamble (B).
+- **CT01 event mapping:** which events G00, G01, G02 and G03 become; N numbers; header comments;
+  predicted event list.
+- **CT02 comments:** where comments appear, which event they attach to, visible length
+  (50- and 120-character rulers), and which characters survive. Also semicolon comments, nested
+  parentheses and empty comments.
+- **CT03 arc direction:** the same arcs written with ISO codes (A) and with the codes swapped (B).
+- **CT04 arc I scaling and centre tolerance:** I as radius (A) or diameter (B), and centre errors
+  of 0.0001/0.001/0.01 in (C–E).
+- **CT05 compensation:** G40, G41, G42 with T10 (R 1/32"), and G40 with T11 (R 0).
+- **CT06 G137:**
+  - A: manual literal;
+  - B: Autodesk style;
+  - C, D: SI0 and SI2;
+  - E: incremental XE;
+  - F: two starts;
+  - G: taper;
+  - H: cutting toward +Z.
+- **CT07 G138:** outside and inside (Advanced Features).
+- **CT08 G92:** a pass-by-pass thread.
+- **CT09 drill and bore:** G83 with and without X, G130 in both forms, G85.
+- **CT10 housekeeping:**
+  - A: S and F on their own lines;
+  - B: two tools and M00;
+  - C: LF line endings;
+  - D: no `%`;
+  - E: modal words;
+  - F: G96/G99.
+- **CT11 precision:** one decimal too many; no decimal point.
+- **CT12 units:** a file's units differing from the control's mode; a file with no units word.
+- **PT1–PT4:** hand-programmed events with known values (Conrad, chamfer, arc direction, threads,
+  the manual's sample program, groove, repeat, tap), saved as `.PT4` and in every other Save As
+  format.
 
-## Proposed tests
-
-- **T00 baseline.** Minimal program: units, one rapid, three lines, end, `%`. No comments, no N
-  numbers. Does the converter accept the bare minimum?
-- **T01 event mapping, comments, N numbers.** A connected chain of G00, G01 and G02/G03 with
-  header comments and N numbers. Records:
-  - how many events, of which types;
-  - whether they are connective;
-  - whether comments and N numbers are accepted;
-  - whether event numbers are predictable.
-- **T02 arc direction.** Quarter arcs, convex and concave on the OD, each written with G02 and
-  with G03. Records the ARC event DIRECTION field against the LOOK drawing.
-- **T03 I scaling and arc consistency.**
-  - The same arc with I as a radius increment and as a diameter increment.
-  - Arcs whose centre is deliberately off by 0.0001", 0.001" and 0.01" (radius mismatch).
-  - Records which are accepted, and the RADIUS the event shows.
-- **T04 compensation.** One contour under G40, G41 and G42. Records the TOOL OFFSET field of
-  each event, and the TOOL PATH with a tool of known R.
-- **T05 G137.** Straight OD thread with variants:
-  - `SI0` / `SI1` / `SI2`;
-  - `SP01` vs `SP 01`;
-  - XE absolute.
-
-  Records the SIDE, SPRING, X END and computed minor-diameter fields.
-- **T06 G138.** As T05 plus XM. Requires the Advanced Features Option.
-- **T07 G92.** A multi-pass simple thread, for comparison.
-- **T08 drill and bore.** G83 vs G130 → DRILL event (peck mode, count); G85 → BORE event.
-- **T09 housekeeping.**
-  - G96/G97/G98/G99, and S and F on their own line vs on the move line.
-  - `T1 M06` vs `T01 M06`; M00 with a comment.
-  - LF vs CR/LF line endings.
-  - A file with no `%`.
-- **T10 precision.** Coordinates with 4 and with 5 decimals, and a value without a decimal
-  point.
-- **T11 metric.** T01 and T02 repeated in G21.
-- **P1–P3 `.PT4` capture.** Described in `../pt4-format.md`.
-
-## Reporting
-
-Put everything in `results/`. A quick photo of each screen is enough; transcription happens
-here. Note anything surprising in `results/notes.md` with the test ID.
+Threads are 60°: 1.000-8 UNC in inch, M24×3 in metric.
