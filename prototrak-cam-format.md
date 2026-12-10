@@ -64,9 +64,9 @@ From the manual and the Autodesk post, *(untested)*:
 - G137 standard thread:
   `G137 XB+1.0000A ZB+0.2500A XE+1.0000A ZE-1.0000A PI0.1250 NP08 SP01 A29.500 SI1 ST01 S0300 T12`
   (SI1 outside, SI0 inside per the table and the Autodesk post; the event prompt says 1 ID,
-  2 OD). G138 custom thread adds `XM` (minor diameter). Machine test C2.
-- G41/G42 → tool offset, and whether R is ignored under G40: test C3.
-- Shortest accepted segment: test C4. Metric file in inch mode: test C5.
+  2 OD). G138 custom thread adds `XM` (minor diameter). Machine test C4.
+- G41/G42 → tool offset, and whether R is ignored under G40: test C1.
+- Shortest accepted segment: test C3. Metric file in inch mode: test C5.
 - Everything else is ignored, including G50 (max RPM). No `.CAM` route to CYCLE, GROOVE, TAP,
   REPEAT, Conrad or chamfer.
 

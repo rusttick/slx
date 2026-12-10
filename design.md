@@ -68,7 +68,7 @@ profile-following clean-up, where a polyline costs little.
   where the control ignores R). The ToolBit's compensation reference must be Tip Tangent. That
   is compensation done once, by FreeCAD.
 - To confirm: which of G41/G42 is outside on an OD, and that R is really ignored under G40.
-  Machine test C3.
+  Machine test C1.
 - **Showing it in FreeCAD:** keep the modelled insert. The operation stores two things: the
   part contour (what the post writes) and the compensated path (`obj.Path`, for display and
   simulation). The post reads the contour through `Postable.source` and ignores `obj.Path` for
@@ -90,7 +90,7 @@ profile-following clean-up, where a polyline costs little.
   start. One block per model edge.
 - **Non-arc geometry** (B-splines, ellipses): approximate within a tolerance set on the
   operation, preferably with arcs (biarcs: fewer events, tangent), else lines. Respect the
-  control's minimum segment length (test C4). The header comment states that the file holds
+  control's minimum segment length (test C3). The header comment states that the file holds
   an approximation, and its tolerance.
 - **Arc centre word:** the ProtoTRAK post writes moves itself, so FreeCAD's generic move
   conversion, which drops K under its default G17, is never used.

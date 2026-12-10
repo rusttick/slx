@@ -39,7 +39,7 @@ worse: ABS SET in DRO with the *new* (unset) tool number moves the reference for
    tool table (type, R) in step with FreeCAD's tools; the header lists the R each tool needs.
 3. **Nose compensation happens once.** Finishing: part geometry with G41/G42, and the control
    applies R. Roughing: FreeCAD's tip-tangent path with G40, and the control applies nothing.
-   Which code is "outside" on an OD, and whether G40 really ignores R: test C3.
+   Which code is "outside" on an OD, and whether G40 really ignores R: test C1.
 4. **Header comments** state every setting the program assumes: units, ABS 0 and how to set it,
    home, max RPM, tool list, stock.
 
