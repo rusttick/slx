@@ -41,8 +41,9 @@ lathe by USB stick; results come back as short text.
 - **D11.** Output is `.CAM` G-code only. Roughing and finishing are separate files.
 - **D12.** Geometry comes from a section of the solid, as the TurningAddon does. Fillets and
   chamfers are ordinary arcs and lines.
-- **D13.** Finishing output is part geometry with G41/G42; the control applies the nose radius.
-  FreeCAD displays and simulates the nose-radius path. Header comments state each tool's radius.
+- **D13.** Finishing output is part geometry with G41 (OD) or G42 (ID); the control applies the
+  nose radius. FreeCAD displays and simulates the nose-radius path. Header comments and the
+  setup sheet state each tool's radius.
 - **D14.** FreeCAD writes only the tool number. The user keeps the lathe tool table in step with
   FreeCAD.
 - **D15.** Geometry other than lines and circles is approximated within a configurable
@@ -50,17 +51,19 @@ lathe by USB stick; results come back as short text.
 
 ## Status
 
-- Round 1: the control has Advanced Features. `.CAM` mapping known for G00/G01/G02/G03. G02 is a
-  convex OD corner. I is a radius increment. Details: `machine-tests/results/round1/notes.md`.
-- Next: round 2 (`machine-tests/CHECKLIST.md`): comments, CSS and feed per rev, G137, G41/G42
-  and G40, shortest segment, metric.
-- Then:
-  1. Record the answers as desk tests.
-  2. Repository skeleton and tests (design.md §6).
-  3. Minimal slice: FreeCAD section → contour → finishing `.CAM` with header, plus one G137
-     thread. Golden files, then the machine.
-  4. Roughing file from LibLathe passes.
-  5. Raise the LibLathe contour-output idea with its author (design.md §3).
+- Round 1: `.CAM` mapping for G00/G01/G02/G03; G02 is a convex OD corner; I is a radius.
+- Round 2: G41 = LEFT = outside on an OD; G40 still applies R; comments show 9 characters with
+  the N number; CSS, feed per rev, G137 and G21 work; segments of 0.0002 in fail compensation.
+- Results: `machine-tests/results/round1/`, `round2/`.
+- Development (does not wait for the machine):
+  1. Repository skeleton and desk tests, starting from rounds 1–2 (design.md §2, §9).
+  2. Minimal slice: FreeCAD section → contour → finishing `.CAM` with header and setup sheet,
+     plus one G137 thread. Golden files.
+  3. Roughing file from LibLathe passes.
+  4. Raise the LibLathe contour-output idea with its author (design.md §8).
+- Alongside: round 3 (`machine-tests/CHECKLIST.md`) checks G40 with R, the shortest segment
+  and a real cut. Its answers change settings in the machine profile (design.md §7), not the
+  plan.
 
 ## Sources (not committed; `downloads/` is git-ignored)
 

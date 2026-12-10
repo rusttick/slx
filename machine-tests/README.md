@@ -3,18 +3,23 @@
 Each round answers a few questions with short text replies. Every answer becomes a desk test
 later.
 
-- `generate.py`: makes everything below. Edit it and re-run; don't edit the outputs.
+- `generate.py`: makes the current round's files. Edit it and re-run; don't edit the outputs.
+  It also holds a small model of the converter (which blocks become events), checked against
+  rounds 1–2.
 - `usb/`: copy into the USB folder `lathe-tests`.
 - `CHECKLIST.md`: the printable run sheet, ending in the reply template.
 - `results/roundN/`: what came back, with `notes.md`.
 
-## Round 2 (next), in run order
+## Round 2 (done)
 
-1. **C1:** G40, G42, G41 on the same step with T11 at R .25: the offset mapping, and whether R
-   is ignored under G40.
-2. **C2:** the finishing file: where comments go and how many characters show, G96/G99 fields,
-   G42, the corrected arc codes.
-3. **C3:** the shortest line segment the converter accepts.
-4. **C4:** a G137 thread line.
-5. Service code 129 and the Save As list.
-6. **C5 (optional):** a metric file opened in inch mode.
+Compensation, finishing file, shortest segment, G137, metric. Programs and results:
+`results/round2/`.
+
+## Round 3 (current, in run order; confirms settings, doesn't block development)
+
+1. **D1:** the G40 step air-run with T11 at R 0 and then R .25: does CENTER use R?
+2. **D2:** tiny convex corner breaks of 0.001, 0.0008, 0.0005 and 0.0003 in under G41: the
+   shortest segment. The failing event number identifies the length.
+3. **D3:** a real finishing cut, two G41 passes to 1.0000 diameter with a shoulder at 0.7500,
+   the insert's true R in the table; measured.
+4. The Save As list.

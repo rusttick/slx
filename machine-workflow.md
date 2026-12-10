@@ -37,16 +37,20 @@ worse: ABS SET in DRO with the *new* (unset) tool number moves the reference for
    +X toward the operator, +Z away from the chuck.
 2. **Tool numbers are a contract.** FreeCAD writes only `Tn M06`. The user keeps the lathe's
    tool table (type, R) in step with FreeCAD's tools; the header lists the R each tool needs.
-3. **Nose compensation happens once.** Finishing: part geometry with G41/G42, and the control
-   applies R. Roughing: FreeCAD's tip-tangent path with G40, and the control applies nothing.
-   Which code is "outside" on an OD, and whether G40 really ignores R: test C1.
+3. **Nose compensation happens once.** Finishing: part geometry with G41 on an OD (G42 on an
+   ID), and the control applies R. Roughing: FreeCAD's nose-centre path with G40 (a machine-profile
+   setting). G40 is not "no compensation": the control still uses R under CENTER.
 4. **Header comments** state every setting the program assumes: units, ABS 0 and how to set it,
-   home, max RPM, tool list, stock.
+   home, max RPM, tool list with radii, stock. The control doesn't show them (an event comment
+   shows 9 characters), so the same text goes on the printed setup sheet.
 
 ## 4. Verification (audit, then run or veto)
 
-- Few events, one per model edge, so event numbers are predictable and the list can be checked
-  against a printed setup sheet (XZ drawing with event numbers plus an event table).
+- Few events, one per model edge. Each event's comment field shows its block's N number, so the
+  event list can be checked against the printed setup sheet (XZ drawing with N numbers plus a
+  block table).
+- LOOK draws the programmed geometry, never the compensated path. TOOL PATH should show the
+  compensated path (not yet checked).
 - Critical diameters and shoulders come straight from model dimensions and read like the
   drawing.
 - LOOK, TOOL PATH and VERIFY PART with the stock defined. Single-step the first run.

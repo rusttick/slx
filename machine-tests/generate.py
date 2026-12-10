@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate the machine-test files and the checklist.
+"""Generate the current round's machine-test files and checklist.
 
     python3 machine-tests/generate.py
 
@@ -7,16 +7,19 @@ Writes (do not edit by hand):
     machine-tests/usb/*.CAM    copy to the USB stick folder lathe-tests
     machine-tests/CHECKLIST.md the printable run sheet, with the reply template
 
+Earlier rounds' programs are kept in machine-tests/results/roundN/.
 Standard library only. Inch, 4 decimals, CR LF, X = diameter, Z0 = part face.
 """
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 USB = HERE / "usb"
 USB_FOLDER = "lathe-tests"
+ROUND = 3
 
 
 def f(v: float) -> str:
@@ -24,172 +27,166 @@ def f(v: float) -> str:
     return "0.0000" if text == "-0.0000" else text
 
 
+# ----------------------------------------------------------------------------- converter model
+
+MOTION = re.compile(r"\bG0?([0-3])\b")
+
+
+def events(program: str) -> list[tuple[int, str]]:
+    """Predict events (number, source line) as the control's .CAM converter makes them.
+
+    Rules from rounds 1-2: G01/G02/G03 each make one event. A G00 makes no event when the next
+    motion block feeds (it becomes that event's begin point); otherwise it makes a POSITION.
+    """
+    moves = [(int(m.group(1)), line) for line in program.splitlines()
+             if (m := MOTION.search(line.split("(")[0]))]
+    out = []
+    for i, (g, line) in enumerate(moves):
+        if g == 0 and i + 1 < len(moves) and moves[i + 1][0] != 0:
+            continue
+        out.append((len(out) + 1, line))
+    return out
+
+
+def event_of(program: str, marker: str) -> int:
+    return next(n for n, line in events(program) if marker in line)
+
+
 # ----------------------------------------------------------------------------- programs
 
-C2 = """\
-(C2 - CAM SEMANTICS, VIEW ONLY)
-N10 G98 G40
-N20 G20
-N30 T10 M06
-N40 G96 S400 M03
-N50 G99
-N60 G00 X0.0000 Z0.1000
-N70 G42 G01 X0.0000 Z0.0000 F0.0050 (FACE A23456789B23456789C23456789)
-N80 G01 X0.6000 Z0.0000
-N90 G02 X1.0000 Z-0.2000 I0.0000 K-0.2000
-N100 G01 X1.0000 Z-0.7000
-N110 G03 X1.4000 Z-0.9000 I0.2000 K0.0000
-N120 G01 X1.4000 Z-1.2000
-N130 G40 G00 X1.8000 Z0.1000
-N140 M30
-%"""
-
-C4 = """\
-(C4 - G137 THREAD, VIEW ONLY)
-G98 G40
-G20
-T12 M06
-G97 S300 M03
-G00 X1.1000 Z0.3500
-G137 XB+1.0000A ZB+0.2500A XE+1.0000A ZE-1.0000A PI0.1250 NP08 SP01 A29.500 SI1 ST01 S0300 T12
-G00 X1.2000 Z0.3500
-M30
-%"""
+def d1() -> str:
+    """One OD step and shoulder under G40, run with T11 at R 0 and then R .25."""
+    return "\n".join([
+        "(D1 - G40 WITH R 0 AND R.25, AIR RUN)", "G98 G40", "G20", "T11 M06", "G97 S500 M03",
+        "G00 X1.8000 Z0.1000",
+        "G00 X1.0000 Z0.1000",
+        "G40 G01 X1.0000 Z-0.5000 F5.0",
+        "G01 X1.6000 Z-0.5000",
+        "G00 X1.8000 Z-0.5000",
+        "G00 X1.8000 Z0.1000",
+        "M30", "%"])
 
 
-def c1() -> str:
-    """The same OD-and-shoulder step three times: G40, G42, G41. T11 has R .25 for the test."""
-    lines = ["(C1 - COMPENSATION, T11 R.25, VIEW ONLY)", "G98 G40", "G20", "T11 M06",
+D2_LENGTHS = (0.001, 0.0008, 0.0005, 0.0003)
+
+
+def d2() -> str:
+    """Tiny convex corner breaks under G41, one group per length, longest first.
+
+    Each group: a long OD cut, then axial, 45-degree and radial segments of the group's length,
+    then a long radial cut down. Every corner is convex, so only length can make it fail.
+    """
+    lines = ["(D2 - SHORTEST SEGMENT UNDER G41, AIR RUN)", "G98 G40", "G20", "T10 M06",
              "G97 S500 M03"]
-    for zs, code in ((0.0, "G40"), (-1.0, "G42"), (-2.0, "G41")):
+    for k, length in enumerate(D2_LENGTHS):
+        zs = -0.5 * k
+        x, z = 1.0, zs - 0.2
         lines += [f"G00 X1.8000 Z{f(zs + 0.1)}",
                   f"G00 X1.0000 Z{f(zs + 0.1)}",
-                  f"{code} G01 X1.0000 Z{f(zs - 0.5)} F5.0",
-                  f"G01 X1.6000 Z{f(zs - 0.5)}",
-                  f"G40 G00 X1.8000 Z{f(zs - 0.5)}"]
+                  f"G41 G01 X1.0000 Z{f(z)} F5.0"]
+        z -= length
+        lines.append(f"G01 X{f(x)} Z{f(z)} (L{k + 1}A)")
+        x, z = x - 2 * length, z - length
+        lines.append(f"G01 X{f(x)} Z{f(z)} (L{k + 1}B)")
+        x -= 2 * length
+        lines.append(f"G01 X{f(x)} Z{f(z)} (L{k + 1}C)")
+        lines += [f"G01 X0.8000 Z{f(z)}", f"G40 G00 X1.8000 Z{f(z)}"]
     return "\n".join(lines + ["G00 X1.8000 Z0.1000", "M30", "%"])
 
 
-def c3() -> tuple[str, int]:
-    """Groups of four short lines, alternating axial and 45 degrees, getting shorter."""
-    lines = ["(C3 - SHORT SEGMENTS, VIEW ONLY)", "G98 G40", "G20", "T10 M06", "G97 S500 M03",
-             "G00 X1.0000 Z0.1000", "G01 X1.0000 Z0.0000 F5.0"]
-    x, z, n = 1.0, 0.0, 0
-    for length in (0.01, 0.001, 0.0002, 0.0001):
-        lines.append(f"(SEGMENTS {f(length)})")
-        for i in range(4):
-            z -= length
-            x += 2 * length if i % 2 else 0
-            lines.append(f"G01 X{f(x)} Z{f(z)}")
-            n += 1
-    lines += ["G00 X1.8000 Z0.1000", "M30", "%"]
-    return "\n".join(lines), n + 2
+def d3() -> str:
+    """A real finishing cut: two G41 passes to a 1.0000 diameter, shoulder at Z-0.7500."""
+    lines = ["(D3 - REAL CUT, T10 TRUE NOSE RADIUS IN TOOL TABLE)", "G99 G40", "G20", "T10 M06",
+             "G97 S600 M03", "G00 X1.3500 Z0.1000"]
+    for dia in (1.05, 1.0):
+        lines += [f"G00 X{f(dia)} Z0.1000",
+                  f"G41 G01 X{f(dia)} Z-0.7500 F0.0040",
+                  "G01 X1.3000 Z-0.7500",
+                  "G40 G00 X1.3500 Z-0.7500",
+                  "G00 X1.3500 Z0.1000"]
+    return "\n".join(lines + ["M30", "%"])
 
 
-C5 = """\
-(C5 - METRIC FILE, CONTROL IN INCH, VIEW ONLY)
-G98 G40
-G21
-T10 M06
-G97 S500 M03
-G00 X0.000 Z2.540
-G01 X0.000 Z0.000 F127.0
-G01 X15.240 Z0.000
-G00 X45.720 Z2.540
-M30
-%"""
+D1, D2, D3 = d1(), d2(), d3()
 
-C3_TEXT, C3_EVENTS = c3()
+
+def d2_groups() -> str:
+    rows = []
+    for k, length in enumerate(D2_LENGTHS):
+        first, last = event_of(D2, f"(L{k + 1}A)"), event_of(D2, f"(L{k + 1}C)")
+        rows.append(f"    events {first:>2}-{last:<2}  segments {f(length)} in")
+    return "\n".join(rows)
+
 
 # ----------------------------------------------------------------------------- checklist
 
 CHECKLIST = f"""\
-# Machine round 2 checklist (print this)
+# Machine round {ROUND} checklist (print this)
 
-Generated by `generate.py`. View only: open, LOOK, TOOL PATH. No motion. Copy
-`machine-tests/usb/*.CAM` into the USB folder `{USB_FOLDER}`. Control in INCH mode. Open each
-file with Open As CAM, then read the events (MODE, PROGRAM, or the spreadsheet), LOOK and TOOL
-PATH. Run in this order (most important first); fill in the reply template at the end.
+Generated by `generate.py`. Copy `machine-tests/usb/*.CAM` into the USB folder `{USB_FOLDER}`.
+Control in INCH mode. Open each file with Open As CAM. D1 and D2 are air runs (no part, door
+closed, feed override low). D3 cuts metal. Fill in the reply template at the end.
 
-## 0. Setup: T11 with a large nose radius (for C1)
-
-SET UP, TOOL TABLE: if T11 exists, note its radius, then set RADIUS to .25. Otherwise SET UP,
-TOOL SET UP, 11, SET NEW, type 1, X: key 4 ABS SET, Z: key 4 ABS SET, R .25, X MOD 0, Z MOD 0.
-Don't move the carriage. A radius this large makes the compensated path easy to see.
-
-## 1. C1: compensation (decides how every file is written)
-
-The same step three times: A with G40 (Z0), B with G42 (Z-1), C with G41 (Z-2).
+## 1. D1: does G40 use the nose radius?
 
 ```
-{c1()}
+{D1}
 ```
 
-For A, B and C, record the TOOL OFFSET field of the cutting events, and where TOOL PATH draws
-the path compared with the part line: ON the line, OUTSIDE (above the diameter and to the right
-of the shoulder), or INSIDE (cutting into the part).
+Expected {len(events(D1))} events. Air run it twice, both times with T11, marking the
+cross-slide during the Z cut (event 2) as in round 2:
 
-## 2. C2: the finishing file (comments, CSS, feed per rev, G42, arcs)
+1. T11 RADIUS 0 (SET UP, TOOL TABLE). Run. Mark the cross-slide. Also note TOOL PATH.
+2. T11 RADIUS .25. Run. Measure from the first mark: deeper into the part, farther away, or
+   the same, and by how much. Does TOOL PATH draw the path differently from step 1?
 
-```
-{C2}
-```
+The same position means G40 ignores R. A shift of .25 means G40 drives the nose centre along
+the programmed line. Put T11 back afterwards.
 
-Expected 7 events: TURN, TURN, ARC, TURN, ARC, TURN, POSITION. LOOK: a convex rounded corner at
-the face, a concave fillet at the shoulder.
-
-Record: opens?, event count, where the first comment line (C2 - CAM SEMANTICS) appears, if
-anywhere; E1 comment exactly as shown, up to its last visible character (it shows how
-many characters fit); E1 TOOL OFFSET; the speed field's name and value; the feed
-field's name and value; LOOK right? Y/N.
-
-## 3. C3: shortest segment (sets the tessellation limit)
-
-Four groups of four lines, 0.01, 0.001, 0.0002 and 0.0001 in long.
+## 2. D2: shortest segment under G41
 
 ```
-{C3_TEXT}
+{D2}
 ```
 
-Expected {C3_EVENTS} events if every line becomes one. Record: opens? (error text if not), event
-count, LOOK right? Y/N.
+Four groups of tiny corner breaks, longest first. All corners are convex, so a failure is about
+length only:
 
-## 4. C4: G137 thread
+{d2_groups()}
 
-```
-{C4}
-```
+Set T10's RADIUS to .0313 if it isn't already, and note the radius used. Air run. Record
+whether it runs, or the exact warning text with its event number.
 
-Record: opens? (error text if not), event type, SIDE, PITCH, STARTS.
-
-## 5. Information (no file needed)
-
-- Service code 129 (arc accuracy): its value and description.
-- The Save As list of formats. If it offers CAM or any G-code format, save C2 in it and paste
-  that file too.
-
-## 6. C5 (optional): metric file opened in INCH mode
+## 3. D3: a real finishing cut (compensation side and radius, measured)
 
 ```
-{C5}
+{D3}
 ```
 
-Record: opens?, E2 X END as shown (0.6000 means converted, 15.2400 means misread).
+Setup:
 
-## 7. Finish
+1. Chuck stock at least 1.25 in diameter with at least 1.25 in sticking out.
+2. T10: the real turning insert. In the tool table set its RADIUS to the insert's true nose
+   radius (for example .0313 for a 1/32 nose).
+3. DRO mode, tool 10: face the end by hand, then Z ABS SET 0 there. Take a skim cut along the
+   OD by hand, measure that diameter, then X ABS SET to the measured value.
+4. Check S600 and F.004 per rev suit your material; change them in the events if not.
+5. Run with the feed override low, single step if you prefer.
 
-Put T11's radius back (or delete T11 if it was new).
+Measure: the finished diameter (program 1.0000) and the shoulder's distance from the faced end
+(program 0.7500).
+
+## 4. Information
+
+The Save As list of formats.
 
 ## Reply template
 
 ```
-C1: A(G40) off=_ path=___  B(G42) off=_ path=___  C(G41) off=_ path=___
-C2: opens=_ events=__ hdrcmt=________ E1cmt=____________________ E1off=_
-    speed=________ feed=________ look_ok=_
-C3: opens=_ events=__ look_ok=_ error=________
-C4: opens=_ type=________ side=_ pitch=______ starts=_ error=________
-SC129=____  SaveAs=________________
-C5: opens=_ E2XE=______
+D1: R0->R.25 shift=________ (deeper/farther/same, how much)  toolpath_changes=_
+D2: R=______ runs=_ warning=________________ event=__
+D3: R=______ OD=______ shoulder=______
+SaveAs=________________
 ```
 """
 
@@ -202,7 +199,7 @@ def main() -> None:
     USB.mkdir(exist_ok=True)
     for old in USB.iterdir():
         old.unlink()
-    for name, text in (("C2", C2), ("C4", C4), ("C1", c1()), ("C3", C3_TEXT), ("C5", C5)):
+    for name, text in (("D1", D1), ("D2", D2), ("D3", D3)):
         write(USB / f"{name}.CAM", text)
     (HERE / "CHECKLIST.md").write_text(CHECKLIST)
     print("wrote", ", ".join(sorted(p.name for p in USB.iterdir())), "and CHECKLIST.md")
