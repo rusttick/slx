@@ -1,0 +1,27 @@
+(set tool change home and soft limits in...)
+(SET-UP -> SOFT LIMITS)
+(Verify non-zero home AFTER loading .cam)
+
+(Zero X and Z)
+
+% ( --- Program Start --- )
+
+O0023 (test part 23)
+
+G20 (inch mode)
+G40 (cancel cutter compensation)
+G80 (canned cycle cancel)
+
+T01 M06  (load tool 1)
+G96 S150 (constant surface speed mode)
+G99      (feed per revolution mode)
+F0.008   (set feed)
+
+G00 X1.5 Z6.0 (rapid to start position)
+
+G01 X1.0  (feed to depth)
+G01 Z5.0  (cut for 1in toward spindle)
+G00 X1.5  (retract)
+G00 Z6.0  (return)
+
+%

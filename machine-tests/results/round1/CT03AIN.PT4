@@ -1,0 +1,169 @@
+--------------------------
+SECTION         HEADER
+--------------------------
+BEGREC          1
+NAME            D:\lathe-tests\CT03AIN.PT4
+VERSION         5.11 (103114.09 1980)
+FIRMWARE        SLV 4.6.7 SX
+PRODUCT         51      PROTOTRAK SX
+SCALE           1.000000
+METRIC_DISPLAY  0
+USE_DWELL       0
+USE_AUX         0
+USE_COMMENTS    1
+IS_TOOLPATH     0
+IS_SPINDLEOFF   0
+EVENT_GROUP     3
+X_HOME          19.050000
+Y_HOME          76.200000
+USE_FIXTURE             0
+ENDREC
+ENDS
+--------------------------
+SECTION         EVENTS
+--------------------------
+BEGREC          2
+EVENT           5
+TYPE            4       TURN
+OK              1
+XBEG            0.000000A
+ZBEG            2.540000A
+XEND            0.000000A
+ZEND            0.000000A
+CHAMFER 0.000000
+TOOL_OFFSET     0
+TOOL            10
+RPM             500.000000
+FEED_PER_MIN    127.000000
+AUXBEG          0
+AUXEND          0
+COMMENT         N0
+ENDREC
+--------------------------
+BEGREC          3
+EVENT           6
+TYPE            4       TURN
+OK              1
+XBEG            0.000000I
+ZBEG            0.000000I
+XEND            12.700000A
+ZEND            0.000000A
+CHAMFER 0.000000
+TOOL_OFFSET     0
+TOOL            10
+RPM             500.000000
+FEED_PER_MIN    127.000000
+AUXBEG          0
+AUXEND          0
+COMMENT         N0
+ENDREC
+--------------------------
+BEGREC          4
+EVENT           7
+TYPE            5       ARC
+OK              1
+XBEG            0.000000I
+ZBEG            0.000000I
+XEND            25.400000A
+ZEND            -6.350000A
+RADIUS          6.350000
+CHAMFER 0.000000
+ARCDIR  2
+TOOL_OFFSET     0
+RPM             500.000000
+FEED_PER_MIN    127.000000
+TOOL            10
+AUXBEG          0
+AUXEND          0
+COMMENT         N0
+ENDREC
+--------------------------
+BEGREC          5
+EVENT           8
+TYPE            4       TURN
+OK              1
+XBEG            0.000000I
+ZBEG            0.000000I
+XEND            25.400000A
+ZEND            -19.050000A
+CHAMFER 0.000000
+TOOL_OFFSET     0
+TOOL            10
+RPM             500.000000
+FEED_PER_MIN    127.000000
+AUXBEG          0
+AUXEND          0
+COMMENT         N0
+ENDREC
+--------------------------
+BEGREC          6
+EVENT           9
+TYPE            5       ARC
+OK              1
+XBEG            0.000000I
+ZBEG            0.000000I
+XEND            38.100000A
+ZEND            -25.400000A
+RADIUS          6.350000
+CHAMFER 0.000000
+ARCDIR  1
+TOOL_OFFSET     0
+RPM             500.000000
+FEED_PER_MIN    127.000000
+TOOL            10
+AUXBEG          0
+AUXEND          0
+COMMENT         N0
+ENDREC
+--------------------------
+BEGREC          7
+EVENT           10
+TYPE            4       TURN
+OK              1
+XBEG            0.000000I
+ZBEG            0.000000I
+XEND            38.100000A
+ZEND            -31.750000A
+CHAMFER 0.000000
+TOOL_OFFSET     0
+TOOL            10
+RPM             500.000000
+FEED_PER_MIN    127.000000
+AUXBEG          0
+AUXEND          0
+COMMENT         N0
+ENDREC
+--------------------------
+BEGREC          8
+EVENT           11
+TYPE            4       TURN
+OK              1
+XBEG            0.000000I
+ZBEG            0.000000I
+XEND            43.180000A
+ZEND            -34.290000A
+CHAMFER 0.000000
+TOOL_OFFSET     0
+TOOL            10
+RPM             500.000000
+FEED_PER_MIN    127.000000
+AUXBEG          0
+AUXEND          0
+COMMENT         N0
+ENDREC
+--------------------------
+BEGREC          9
+EVENT           12
+TYPE            1       POSITION
+OK              1
+XEND            43.180000A
+ZEND            2.540000A
+TOOL            10
+RPM             500.000000
+CONTINUE        1
+AUXBEG          0
+AUXEND          0
+COMMENT         N0
+ENDREC
+--------------------------
+ENDS

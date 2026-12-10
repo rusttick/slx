@@ -1,70 +1,63 @@
-# The native `.PT4` program format
+# The native `.PT4` program format (reference only)
 
-## What is known
+The project writes `.CAM`, not `.PT4` (D11). This records what the control's own files show, for
+reading saved programs. Source: `machine-tests/results/round1/`, software 5.11, firmware
+SLV 4.6.7 SX. There is no published specification.
 
-There is no published `.PT4` specification, schema or grammar. Searches on 2026-12-08 found
-none, from SWI or anyone else. Everything known:
+## Layout
 
-- **The SLX lathe manual [24494 §12, §12.9, §12.10]:**
-  - `.PT4` is the native format of the SL, SLX and VL controls (VL is a mill), and the default
-    for Open As and Save As.
-  - All files open as `.PT4`; other formats go through a converter ("first translating the file
-    into a neutral run engine, then from neutral to the desired file format ... think of
-    conversions as being only one way").
-  - `.LX2` and `.LX3` are older formats.
-  - "Tool types, offsets, radii, and modifiers are not saved with the program" (§10.7). Tool
-    data is saved separately with SAVE TOOLS, so a `.PT4` refers to tools by number only.
-- **The SWI DXF Converter manual [23576]:**
-  - The converter produces `.PT4` programs on the control or on the offline software.
-  - Sample files live under `C:\PT4\DXF Samples\Lathe Samples`, and a `PROGRAMS` folder sits
-    inside the `PT4` directory on the control.
-  - The installed software directories are named PT4, PT4SX or PT7.
-- **Search-engine summaries of forum posts (unverified, pages not readable):**
-  - A machinist who wrote a post-processor reportedly described `.PT4` as "a list of text
-    records", "not difficult to understand", and "not documented by Prototrak so I had to
-    reverse engineer it".
-  - Other users asked Autodesk for a `.PT4` post for older controls without a `.CAM` converter
-    ([Autodesk forum: ProtoTrak SMX PT4 extension files][f1]). No public answer was visible.
-  - A file-conversion site says `.PT4` uses "closed, undocumented data structures" ([convert.guru
-    PT4 page][f2]). That is generic marketing text and not evidence either way.
+Plain text, one `KEY<tabs>VALUE` per line. Records sit between `BEGREC n` and `ENDREC`; sections
+end with `ENDS`; lines of 26 dashes separate them. Values start at column 16 (column 8 for
+CHAMFER and ARCDIR, 24 for USE_FIXTURE).
 
-[f1]: https://forums.autodesk.com/t5/fusion-manufacture-forum/prototrak-smx-pt4-extension-files/td-p/7842475
-[f2]: https://convert.guru/pt4-converter
+```
+--------------------------
+SECTION         HEADER
+--------------------------
+BEGREC          1
+NAME            D:\lathe-tests\CT03AIN.PT4
+VERSION         5.11 (103114.09 1980)
+FIRMWARE        SLV 4.6.7 SX
+PRODUCT         51      PROTOTRAK SX
+SCALE           1.000000
+METRIC_DISPLAY  0
+USE_DWELL       0
+USE_AUX         0
+USE_COMMENTS    1          (EVENT COMMENTS on the header screen)
+IS_TOOLPATH     0
+IS_SPINDLEOFF   0
+EVENT_GROUP     3          (meaning unknown)
+X_HOME          19.050000  (REF POSN X home, mm)
+Y_HOME          76.200000  (REF POSN Z home, mm)
+USE_FIXTURE             0
+ENDREC
+ENDS
+--------------------------
+SECTION         EVENTS
+--------------------------
+BEGREC          2
+...one record per event, each followed by a dash line...
+ENDS
+```
 
-## Why it matters
+## Values
 
-`.PT4` is the only file route to CYCLE, GROOVE, TAP and REPEAT events, and to Conrad/Chamfer
-attributes. If the format is plain text records with one record per event, the project could
-emit native programs directly:
+- Lengths are mm, always, with 6 decimals; METRIC_DISPLAY only chooses the display. X is a
+  diameter.
+- Suffix `A` / `I`: absolute / incremental. A connective event's begin point is `0.000000I`.
+- Feed is mm/min. RPM is plain.
+- BEGREC counts records from 1 (the header). EVENT looks like a running id, not the displayed
+  number.
+- COMMENT was `N0` in every event: probably the source block's N number, then the comment text.
 
-- roughing as a CYCLE (the control's own roughing, one header plus the finished contour);
-- fillets and chamfers as attributes;
-- grooves as GROOVE events;
-- event comments.
+## Event records
 
-That would be the most direct possible translation, and the easiest to audit at the control.
+- **TURN** (TYPE 4): EVENT, TYPE, OK, XBEG, ZBEG, XEND, ZEND, CHAMFER, TOOL_OFFSET, TOOL, RPM,
+  FEED_PER_MIN, AUXBEG, AUXEND, COMMENT.
+- **ARC** (TYPE 5): EVENT, TYPE, OK, XBEG, ZBEG, XEND, ZEND, RADIUS, CHAMFER, ARCDIR,
+  TOOL_OFFSET, RPM, FEED_PER_MIN, TOOL, AUXBEG, AUXEND, COMMENT. No centre. ARCDIR 1 = CW,
+  2 = CCW, seen from above with the operator at the bottom of the view.
+- **POSITION** (TYPE 1): EVENT, TYPE, OK, XEND, ZEND, TOOL, RPM, CONTINUE, AUXBEG, AUXEND,
+  COMMENT.
 
-Risks:
-
-- The format is undocumented and may change between software versions.
-- A malformed file could load with wrong values rather than fail. Any `.PT4` emitter needs a
-  round-trip check at the control: open, LOOK, compare with an independent rendering.
-
-## How to learn it (machine tests PT1–PT4)
-
-These are in section PT of `machine-tests/CHECKLIST.md`:
-
-1. **Hand-programmed programs with distinctive values**, saved as `.PT4`, so that fields can be
-   found in the file:
-   - PT1: POSN, TURN with Conrad, TURN with chamfer, ARC;
-   - PT2: standard and custom threads, outside and inside;
-   - PT3: the manual's sample program, including a CYCLE;
-   - PT4: GROOVE, REPEAT, TAP.
-2. **Each program saved again in every other Save As format.** If one of them is a G-code or CAM
-   format, it shows SWI's own event-to-G-code mapping, including how Conrad is written.
-3. **PT1 re-saved in metric mode**, to see whether `.PT4` stores units.
-4. **Every converted `.CAM` test file also saved as `.PT4`** (procedure step P8). This gives
-   `.CAM` → event → `.PT4` triples for comparison.
-
-Once samples exist, this document will hold the record grammar, with each field traced to a
-sample file under `machine-tests/results/`.
+Other event types have not been captured.
