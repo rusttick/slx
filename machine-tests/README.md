@@ -22,4 +22,7 @@ Compensation, finishing file, shortest segment, G137, metric. Programs and resul
    shortest segment. The failing event number identifies the length.
 3. **D3:** a real finishing cut, two G41 passes to 1.0000 diameter with a shoulder at 0.7500,
    the insert's true R in the table; measured.
-4. The Save As list.
+4. **D4:** a 1-12 thread on D3's part that stops in solid material, 0.25 short of the shoulder,
+   with no relief: does the control leave a ring where the thread stops, or a groove that fades
+   out? Also whether passes cut at a plunge angle run past Z END. Can be run on its own.
+5. The Save As list.

@@ -71,6 +71,9 @@ Confirmed at the machine:
 From the manual and the Autodesk post, *(untested)*:
 
 - Decimal point mandatory. 4 decimals inch, 3 mm. `%` ends the file.
+- Line ends: carriage return and line feed (manual p. 107, note 3). Page 104 also says a line
+  feed alone ends a line; every file the lathe has accepted used CR LF. FreeCAD's Post Process
+  dialog writes the computer's own line ends, so files made on macOS need converting.
 - T1–T99 with M06; no T0101. Offsets, modifiers and home come from the control.
 - Feed limits: 0.1–99.9 in/min; 0.001–0.099 in/rev.
 - G83 peck drill, G85 bore, G92 simple thread (one X per pass; angle, spring and starts fixed).
