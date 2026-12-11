@@ -1,172 +1,198 @@
-# Design
+# ProtoTRAK SLX output: design
+
+This fork adds `.CAM` output for the ProtoTRAK SLX lathe control (TRAK TRL 1630SX) to the
+TurningAddon.
 
 ## 1. Decisions
 
-- Geometry comes from a section of the solid on the XZ plane, as in the TurningAddon. Fillets
-  and chamfers are ordinary arcs and lines; no feature intent is recovered.
+- The code is a fork of the TurningAddon: one addon to install. FreeCAD and LibLathe are used
+  unchanged.
+- Parts are lines, arcs and threads. Any other curve is refused, naming the edge.
+- Geometry comes from a section of the solid on the XZ plane. Fillets and chamfers are ordinary
+  arcs and lines; no feature intent is recovered.
+- The model is what gets cut. No operation changes a modelled diameter.
 - Output is `.CAM` G-code only. Roughing and finishing are separate files.
 - Finishing output is **part geometry** with G41/G42; the control applies the nose radius once.
-  FreeCAD displays and simulates the nose-radius path.
+- The lathe knows a tool's number, type and nose radius, nothing else. The insert's shape lives
+  in the FreeCAD ToolBit; FreeCAD checks what the insert can reach and simulates the cut.
 - FreeCAD writes only the tool number (`Tn M06`). The user keeps the lathe tool table in step with
   FreeCAD. The file's header comments and a printed setup sheet state each tool's nose radius.
-- Geometry other than lines and circles is approximated within a tolerance set on the operation.
 - Machine facts are settings in a machine profile. Machine tests change values, not the plan.
 
 ## 2. Where the code lives
 
-Everything is in this repository, as our own FreeCAD addon. **FreeCAD, the TurningAddon and
-LibLathe are used unchanged**; they are dependencies.
+This repository, branch `slx`, forked from TurningAddon 6.1. Targets: FreeCAD 26.3.0, LibLathe
+0.6.1, Python 3.13. The research notes and the machine-test results are kept separately.
 
 ```
-src/protolathe/        plain Python, no FreeCAD import
-  contour.py           Line / Arc model, mm, double precision
-  rounding.py          round vertices once, refit arc centres, I/K
-  arcs.py              direction, 180° split, reachability checks, biarc fitting
-  threads.py           standard thread tables (lookup by type, size, class) and G137 words
-  offset.py            exact offset of lines and arcs (display path)
-  profile.py           machine profile: settings, values, sources
-  cam.py               .CAM writer, header comments
-  setup_sheet.py       printed sheet: XZ drawing with N numbers, block table, tool list
-  converter.py         model of the control's .CAM → event conversion
-freecad/               the FreeCAD addon
-  Init.py              registers the post folder (Path.Preferences.addAddonPostPath)
-  adapter.py           solid → exact contour, via the TurningAddon's getSectionProfile()
-  finish_op.py         "ProtoTRAK Finish" operation (FeaturePython)
-  lathe_thread.py      "Lathe Thread" annotation on a cylindrical face (FeaturePython)
-  thread_op.py         "ProtoTRAK Thread" operation
-  post/prototrak_post.py   new-style PostProcessor subclass
-tests/                 unit, property, golden, converter, FreeCAD integration
-machine-tests/         lathe rounds and results
+protolathe/                plain Python, no FreeCAD import (new)
+  contour.py               Line / Arc model, mm, double precision
+  rounding.py              round vertices once, refit arc centres, I/K
+  arcs.py                  direction, 180° split, minimum segment
+  offset.py                exact offset of lines and arcs (nose-centre path)
+  threads.py               G137 words from a thread spec
+  machine.py               machine profile: settings, values, sources
+  cam.py                   .CAM writer, header comments
+  setup_sheet.py           printed sheet: XZ drawing with N numbers, block table, tool list
+  converter.py             model of the control's .CAM → event conversion
+PathTurnScripts/
+  PathTurnSection.py       solid → exact contour (new)
+  PathTurnFinish.py        "Finish" operation, with PathTurnFinishGui.py (new)
+  PathTurnThread.py        Thread operation: internal mode, starts, passes, plunge angle (edited)
+posts/prototrak_post.py    new-style PostProcessor subclass (new)
+Data/thread_dimensions.json   internal classes added (edited)
+InitTurningAddon.py        registers the Finish command (edited)
+package.xml                fork URL, <Postprocessor> entry for posts/ (edited)
+tests/                     unit, property, golden, converter, FreeCAD integration
 ```
 
-Dependencies, pinned: FreeCAD 27.1.0dev, TurningAddon 6.1, LibLathe 0.6.1. Python 3.13, as in
-FreeCAD's pixi build; pytest, hypothesis, ruff.
+- **Upstream files** are edited only for registration, `package.xml` and fixes. Everything else
+  is a new file, so upstream merges stay small. Fixes are offered upstream.
+- **Install:** Addon Manager, custom repository, the fork's URL and branch. The Addon Manager
+  installs LibLathe from PyPI; FreeCAD finds the post through the `<Postprocessor>` entry. For
+  development, link the working copy into FreeCAD's `v26-3/Mod/` folder.
+- The fork replaces the upstream addon: both use the same module and command names, so only one
+  can be installed.
+- The Addon Manager installs Python packages by name, not version. The fork checks the LibLathe
+  version at start-up and refuses any other.
 
 ## 3. Data flow
 
-- **Finishing.** `adapter.py` takes the exact section from `getSectionProfile()` (in
-  `PathTurnAddonHelpers.py`), not `getRotationalProfile()`, which quietly falls back to
-  approximations. Edges that aren't lines or circles go through biarc fitting. The Finish
-  operation clips the contour to its limits, runs the reachability checks, and stores two
-  things: the contour (for the post) and a display path offset by the nose radius (`obj.Path`,
-  with G18). The post reads the contour through `Postable.source` and ignores `obj.Path`.
-- **Roughing.** The TurningAddon's Rough operation, unchanged (LibLathe passes). The post
-  writes its path with G40 and merges segments below the minimum length.
-- **Threads.** The Thread operation collects the thread specs in the model (§5) and the post
-  writes one G137 for each.
+- **Section.** `PathTurnSection.py` cuts the solid with the XZ half-plane (`solid.common`). The
+  outer wire of the result holds the OD and ID contours in one loop, bores included. It then
+  recognises and merges edges (§4). The addon's `getSectionProfile()` (drops bores) and
+  `getRotationalProfile()` (falls back to approximations) are not used for finishing.
+- **Turned stage.** The job's model is the part as turned. When the body also has milled
+  features (cross holes, flats, keyways), the model is an earlier stage: a SubShapeBinder on the
+  last turned feature, or a separate body that the milled body starts from. A section that a
+  milled feature cuts into is refused, naming the feature.
+- **Finishing.** The Finish operation clips the contour to its limits, offsets it by the
+  ToolBit's nose radius, runs the reach check (§5) and stores two things: the contour (for the
+  post) and the nose-centre path (`obj.Path`, with G18, for display and simulation). The post
+  reads the contour through `Postable.source` and ignores `obj.Path`.
+- **Roughing.** The addon's Rough operation, unchanged (LibLathe passes). The post writes its
+  path with G40 and merges segments below the minimum length.
+- **Grooves and thread reliefs.** The addon's Rough (Radial, Allow Grooving) and Profile
+  operations with a grooving ToolBit, posted as roughing is. The Finish operation's limits stop
+  short of a groove; a second Finish operation covers what follows it.
+- **Threads.** The Thread operation holds the spec (§6). The post writes one G137 from its
+  properties and ignores its path.
 - **Drill, bore:** G83 and G85, later.
 
-## 4. Arcs
+## 4. Contour and arcs
 
-1. **Direction from geometry.** Compute the turn from centre, start and end in the lathe XZ
+1. **Recognise, don't approximate.** Line and Circle edges are kept. FreeCAD builds fillets and
+   chamfers on cone and torus edges as B-spline surfaces, so their section edges are B-splines
+   that are exact arcs or lines. Each is fitted with a line or circle and accepted when every
+   sample lies within 1e-6 mm; otherwise the edge is refused. Neighbours on the same line or
+   circle are merged, so one model edge is one event.
+2. **Direction from geometry.** Compute the turn from centre, start and end in the lathe XZ
    frame and apply the profile rule: G02 is clockwise seen from above, with +X toward the
    viewer's feet and +Z to the right. On an OD a convex corner is G02, a concave fillet G03.
    FreeCAD's and LibLathe's orientation flags are never used.
-2. **Round once, then fit.** Round every vertex to 4 decimals (3 in mm). Recompute each arc's
+3. **Round once, then fit.** Round every vertex to 4 decimals (3 in mm). Recompute each arc's
    centre on the perpendicular bisector of its rounded chord, keeping the model radius. Write
    I and K (radius increments) from the rounded start. Neighbouring blocks share identical
    endpoints, so the control's events are connective.
-3. **No arc over 180°.** The ARC event stores end point, radius and direction only, so longer
+4. **No arc over 180°.** The ARC event stores end point, radius and direction only, so longer
    arcs are split, at quadrant points.
-4. **Reachability.** Refuse a concave arc whose radius is smaller than the nose radius, naming
-   the edge. An arc shorter than the minimum segment becomes a line or merges with its
+5. **Minimum segment.** An arc or line shorter than the minimum segment merges with its
    neighbour.
-5. **Other curves → biarcs** within the operation's tolerance: fewer events than lines,
-   tangent joins, nothing below the minimum segment. The header states the tolerance.
-6. **Display.** The nose-radius offset of an arc is a concentric arc, so the display path is
-   exact too. If FreeCAD's viewer or simulator mishandles XZ arcs, polylines are acceptable for
-   display only.
-7. **Roughing** stays LibLathe polylines: straight passes plus a clean-up pass, where chords
-   cost little.
+6. **Nose-centre path.** The offset of an arc is a concentric arc, so `obj.Path` is exact too.
+   If FreeCAD's viewer mishandles XZ arcs, polylines are acceptable for display only.
+7. **Roughing and grooving** stay LibLathe polylines.
 
 To watch: after rounding, nearly tangent edges meet at tiny angles. If the control's
 compensation rejects them as it rejects tiny segments, add a profile setting that snaps such
 corners to exact tangency.
 
-## 5. Threads
+## 5. Reach check
 
-The model holds plain cylinders and a thread spec; the addon looks up every dimension. A
-helical thread is never modelled: the section would cut through the teeth.
+The control cannot see a flank collision, so the Finish operation refuses a contour its insert
+cannot cut, naming the place.
 
-### Where the dimensions come from
+- **Nose radius:** a concave arc with a radius smaller than the nose radius is refused.
+- **Insert outline:** LibLathe's `validateToolSweeps(tool, moves)` sweeps the ToolBit's XZ
+  outline along the nose-centre path against the part contour. Arcs are chorded for this check
+  only.
+- **Not checked:** holder, boring bar, chuck and machine travel.
 
-`threads.py` reads the thread tables FreeCAD ships in `CAM/Data/Threads/`:
+## 6. Threads
 
-- UN (UNC, UNF and other Unified sizes): external 2A and 3A, internal 2B and 3B;
-- ISO metric, coarse and fine: external 6g and 4g6g, internal 6H.
+The model holds plain cylinders. A helical thread is never modelled: the section would cut
+through the teeth. The thread spec is the addon's Thread operation.
 
-Each row gives the pitch (or TPI) and the major, pitch and minor diameter limits, for example
-`1-8 2A: major 0.9980–0.9830, pitch 0.9168–0.9100, minor 0.8446–0.8330`. You pick type, size
-and class from lists; nothing is typed in or looked up by hand.
+### The Thread operation
 
-- **Local additions:** `threads-local.csv` (same columns) adds sizes or forms the tables lack,
-  such as 8-UN series or Acme. A local row overrides a FreeCAD row with the same name.
-- **Data quality:** FreeCAD's tables come from published charts, and some columns are computed
-  (`sources.txt` in that folder). Check the sizes you rely on against ASME B1.1 or ISO 965 once,
-  and correct them in `threads-local.csv`.
-- Anything else uses Custom: pitch, major, minor and flank angle entered on the spec.
+- From the addon: standard, size and class chosen from lists; pitch; major diameter
+  (`MaxDiameter`) and minor diameter (`MinDiameter`), set to the class's mid-tolerance values;
+  start and final depth (the Z stroke); spring passes. Custom takes pitch, major and minor as
+  typed.
+- Added by the fork: mode (External, Internal), starts (default 1), passes, plunge angle
+  (default 29.5°).
+- Tables: `Data/thread_dimensions.json`, in mm. External: metric 8g, 6g, 4g6g and Unified 1A,
+  2A, 3A, common sizes. The fork adds internal 6H, 2B and 3B from FreeCAD's
+  `CAM/Data/Threads/`. Check the sizes you rely on against ASME B1.1 or ISO 965 once.
 
-### OD (external) thread workflow
+### OD (external) thread
 
-1. **Model the blank.** In the revolve sketch, draw the threaded length as a plain cylinder at
-   the nominal major diameter (1.000 for 1-8 UNC). Draw the lead-in chamfer and any relief
-   groove as real geometry.
-2. **Add the spec.** Select that cylindrical face, then Lathe Thread (our addon). In the task
-   panel:
-   - choose type, size and class (for example UNC, 1-8, 2A);
-   - set starts (default 1);
-   - the thread length defaults to the whole face, starting at its end away from the chuck;
-     set a shorter length if needed.
+1. **Model the blank.** Draw the threaded length as a plain cylinder at the diameter you will
+   turn, inside the class's major limits (0.9830–0.9980 for 1-8 2A). Draw the lead-in chamfer
+   and any relief groove as real geometry.
+2. **Finish** turns it as modelled.
+3. **Thread operation:** choose standard, size and class; set the start depth (default: three
+   pitches off the thread's start) and the final depth; tool, passes, spring passes, plunge
+   angle.
 
-   The panel shows what it looked up: pitch, major, pitch and minor limits, and the diameter
-   the blank will be turned to. The Lathe Thread object sits in the tree next to the Body.
-3. **In the CAM job:**
-   - the Finish operation turns that face to the class's mid-tolerance major diameter
-     (0.9905 for 1-8 2A), not the modelled 1.000, and says so in the header;
-   - add a ProtoTRAK Thread operation: tool number, passes, spring passes, plunge angle
-     (default 29.5°). It picks up every Lathe Thread in the model, or the ones selected.
+### ID (internal) thread
 
-### ID (internal) thread workflow
+1. **Model the bore** as a plain cylinder at the diameter you will bore, inside the class's
+   minor limits (0.8650–0.8900 for 1-8 2B). A PartDesign Hole with Threaded on and Model thread
+   off does this: it cuts the tap-drill diameter (22.25 mm for 1-8 UNC).
+2. **Finish** bores it as modelled.
+3. **Thread operation** in Internal mode, as for an OD.
 
-1. **Through a PartDesign Hole (preferred).** Put a Hole on the spindle axis. Threaded on,
-   Model thread **off** (cosmetic, FreeCAD's default). Choose type, size and class from the
-   Hole's own lists, plus depth and thread depth. FreeCAD cuts the bore at the tap-drill
-   diameter. The addon reads the Hole's properties directly; no extra object is needed.
-2. **Any other bore** (from a revolve or a pocket, or a size the Hole lacks): model the bore as
-   a plain cylinder at the nominal minor diameter and add a Lathe Thread to its face, as for an
-   OD. The addon sees from the face that it is internal.
-3. **In the CAM job:** the Finish operation bores that face to the class's mid-tolerance minor
-   diameter (0.8775 for 1-8 2B), not the tap-drill size. Then a ProtoTRAK Thread operation as
-   for an OD.
-
-The addon refuses, with a message naming the feature: a Hole or thread face off the spindle
-axis, Model thread on, a left-hand thread, or a spec it can't find in the tables.
+The operation compares the modelled diameter over its Z stroke with the class limits and warns
+when it lies outside. It refuses left-hand and tapered threads.
 
 ### What reaches the file
 
-`G137 XB XE` major diameter (for internal threads too, per the manual), `ZB` the thread's start
-plus three pitches of approach, `ZE` its end, `PI` pitch, `NP`/`SP` from the operation, `A`
-plunge angle, `SI1` outside / `SI0` inside, `ST` starts, `S` RPM, `T` tool. G137 takes no minor
-diameter (the control computes it), so class fit relies on the major diameter, XMOD and a gauge.
-G138, which sets the minor explicitly, is for later. The setup sheet lists each thread's pitch
-diameter limits, for checking with wires or a gauge.
+`G137 XB XE` major diameter (for internal threads too, per the manual), `ZB` start depth, `ZE`
+final depth, `PI` pitch, `NP`/`SP` passes and spring passes, `A` plunge angle, `SI1` outside /
+`SI0` inside, `ST` starts, `S` RPM, `T` tool. G137 takes no minor diameter (the control computes
+it), so class fit relies on the major diameter, XMOD and a gauge. G138, which sets the minor
+explicitly, is for later. The setup sheet lists each thread's pitch diameter limits, for
+checking with wires or a gauge.
 
-## 6. Compensation
+The operation's path is LibLathe's passes (the fork's own straight passes in Internal mode). It
+is for display; the control plans its own passes.
+
+## 7. Compensation and tools
 
 The control maps G40 → CENTER, G41 → LEFT, G42 → RIGHT. LEFT and RIGHT move the tool by R either
 side of CENTER, and compensation still runs under CENTER when R > 0: CENTER most likely puts
 the nose centre on the programmed path.
 
+- **ToolBits:** turning inserts use the compensation reference **Tip centre**, and their
+  `TipRadius` is the R in the lathe tool table. A grooving tool has R 0 in the lathe table, so
+  its programmed point is the ToolBit's reference corner.
 - **Finishing:** G41 for OD work toward the chuck, G42 for ID work toward the chuck. The
   header comment prints, for example, `T10 TYPE 1 R0.0313 G41 OD`; the operator checks it
   against the tool table.
-- **Roughing:** G40, with the ToolBit's compensation reference set to **Tip centre**, so
-  FreeCAD's path is the nose-centre path the control expects. Compensation happens once, in
-  FreeCAD.
-- FreeCAD keeps the modelled insert, so display and simulation show the real tool path.
-- The only way the two can disagree is R itself: FreeCAD's ToolBit against the lathe's table.
+- **Roughing and grooving:** G40. FreeCAD's path is the path the control follows. Compensation
+  happens once, in FreeCAD.
+- The only way FreeCAD and the lathe can disagree is R itself: the ToolBit against the lathe's
+  table.
 
-## 7. Machine profile (current values)
+## 8. Preview
+
+- The Finish operation's path is the nose-centre path, so FreeCAD's path display, the addon's
+  simulator (insert shape, stock removal) and its remaining-stock view work on it as on any
+  turning operation.
+- A desk test offsets the posted contour by R and compares it with the path, so what is
+  previewed is what is cut.
+
+## 9. Machine profile (current values)
 
 - Units word: always G20 or G21; G21 switches the control to mm (round 2).
 - Decimals: 4 inch, 3 mm, decimal point always (manual).
@@ -183,47 +209,47 @@ the nose centre on the programmed path.
 - Threads: G137, SI1 outside (round 2); SI0 inside (manual). Right-hand only until tested.
 - Arc following error (service code 129): 0.005014 in. For accuracy work, not the emitter.
 
-## 8. LibLathe and arcs
+## 10. Feeds and speeds (later)
 
-LibLathe never decided against arcs; its engine cannot produce them. The finishing path comes
-from stepping the whole insert outline along the part every 0.01 mm until it stops colliding,
-and offsets come from sampling a distance field. Both yield points, simplified into polylines
-(certified to 0.05 mm). Its ARCHITECTURE.md accepts this ("original arcs are not retained") in
-exchange for one method that handles any insert shape, grooving and undercuts. It lists
-arc-preserving methods only as alternatives. No open issue or rejected pull request asks for
-arcs.
+FreeCAD 26.3 has a resolver (`Path/Tool/FeedsSpeeds/`) that asks a list of providers and writes
+the result to the Tool Controller. Its inputs are the ToolBit and the stock's Material. The
+insert and material database becomes a provider.
 
-Nothing in LibLathe needs to change for this project. An optional upstream contribution: a
-ProfileOP option that outputs the part contour (G1/G2/G3) wherever its collision check shows
-the insert can reach, and fails with the location where it can't. It is mostly Python
-(`op/profile.py`, `gcode/path.py`) and helps any control that compensates. It changes what an
-operation's path means, so raise it as an issue with the author first.
+The resolver is built for mills (diameter, flutes, chipload). Turning needs surface speed → G96
+S and feed per rev → G99 F, on the Tool Controller's turning properties the addon already adds.
 
-## 9. Tests
+## 11. Tests
 
-Every fact from the machine becomes a desk test.
+Every fact from the machine becomes a desk test. Tests live in the fork's `tests/`.
 
-1. Unit tests: rounding and arc refit, direction, splitting, offsets, number format.
+1. Unit tests: recognition, rounding and arc refit, direction, splitting, offsets, number
+   format.
 2. Property tests (Hypothesis): random line/arc contours stay connected and arc-consistent after
-   rounding; no segment below the minimum; re-reading the `.CAM` gives the same events.
+   rounding; no segment below the minimum; re-reading the `.CAM` gives the same events; the
+   posted contour offset by R equals the path.
 3. Golden files: reference parts → committed `.CAM`, header and setup sheet; diffs reviewed.
-4. Converter model: cases from `machine-tests/results/` (event counts and numbers, offsets,
+4. Converter model: cases from the machine-test results (event counts and numbers, offsets,
    arc directions).
-5. FreeCAD integration (FreeCADCmd, few): `.FCStd` fixtures → contour → `.CAM`. This also
-   catches changes to the TurningAddon functions we call.
+5. FreeCAD integration (FreeCADCmd, few): `.FCStd` fixtures → contour → `.CAM`. Fixtures
+   include fillets and chamfers on cones, a bore, a part the insert cannot reach, and a thread.
 
-## 10. Risks
+## 12. Risks
 
-- We call TurningAddon internals (`getSectionProfile`, `getSegmentsFromEdges`). Pinned
-  versions and test 5 catch changes; later, ask upstream for an exact-only section function.
-- FreeCAD's display of XZ arcs is unverified (§4, rule 6).
-- Thread tables: FreeCAD's Hole uses its own built-in size list, and the CAM tables are a
-  separate source. A Hole size with no matching table row is refused rather than guessed. Data
-  quality as in §5.
-- If R differs between FreeCAD and the lathe, display and output disagree silently. The header
+- Upstream changes its internals often; each merge can touch the base operation, the tool
+  library and the simulator. Test 5 catches breaks.
+- The reach check sweeps an insert that touches the contour along the whole path. It may need
+  a small clearance margin to pass a good contour.
+- The simulator's handling of G2/G3 and FreeCAD's display of XZ arcs are read from code, not
+  yet run (§4, rule 6).
+- If R differs between FreeCAD and the lathe, preview and cut disagree silently. The header
   and setup sheet are the only guard.
+- CENTER under G40 is confirmed by round 3 (D1).
 
-## 11. Later
+## 13. Later
 
-Drill and bore cycles, G138, metric output, tool and material data (tool-data-standards.md),
-accuracy calibration with measured parts.
+- **Sketch input**, once the solid route works: a closed profile on the XZ plane as the job's
+  model. The finishing contour comes straight from the sketch elements; the profile is revolved
+  internally for roughing, the reach check, simulation and stock.
+- Drill and bore cycles, G138, metric output, ignoring milled features automatically,
+  pre-filling a Thread operation from a PartDesign Hole, feeds and speeds (§10), accuracy
+  calibration with measured parts.

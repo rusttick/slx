@@ -12,10 +12,14 @@ lathe by USB stick; results come back as short text.
 - [machine-workflow.md](machine-workflow.md): coordinates, tool table, verification.
 - [tool-library-procedure.md](tool-library-procedure.md): shop rules for the tool table, to
   post at the machine.
-- [design.md](design.md): LibLathe and arcs, compensation, architecture, tests.
+- [SLX.md](../TurningAddon/SLX.md), in the fork: architecture, contour and arcs, reach check,
+  threads, compensation, preview, tests.
 - [tool-data-standards.md](tool-data-standards.md): insert, tool and material data (later).
 - [machine-tests/](machine-tests/README.md): programs for the lathe and the results.
 - `instructions.md`: the original brief.
+
+The code is a fork of the TurningAddon in `../TurningAddon` (github `rusttick/TurningAddon`,
+branch `slx`). This repository holds the docs and the machine tests.
 
 ## Goals
 
@@ -30,24 +34,30 @@ lathe by USB stick; results come back as short text.
 
 ## Decisions
 
-- **D1.** Work from FreeCAD 27.1.0dev, TurningAddon 6.1 and LibLathe 0.6.1 source.
-- **D2.** Local first; upstream pull requests later.
-- **D3.** Exact lines and arcs end to end. LibLathe's polyline paths are used for roughing and
-  display only.
-- **D4.** Thread intent comes from PartDesign Hole and Helix.
+- **D1.** Targets: FreeCAD 26.3.0, TurningAddon 6.1 (forked), LibLathe 0.6.1.
+- **D2.** The code is a fork of the TurningAddon: one addon to install. Upstream files are
+  edited as little as possible; fixes are offered upstream.
+- **D3.** Exact lines and arcs end to end. LibLathe's polyline paths are used for roughing,
+  grooving and the reach check.
+- **D4.** A thread is a Thread operation's spec on a plain cylinder; a helix is never
+  modelled. The model is what gets cut: no operation changes a modelled diameter.
 - **D5.** Programs are built for verification at the machine.
 - **D8.** No ProtoTRAK offline software; test on the control.
 - **D10.** Machine tests are view-only, use tools T10 and up, and need only short text replies.
 - **D11.** Output is `.CAM` G-code only. Roughing and finishing are separate files.
-- **D12.** Geometry comes from a section of the solid, as the TurningAddon does. Fillets and
-  chamfers are ordinary arcs and lines.
+- **D12.** Geometry comes from a half-plane section of the solid, OD and ID together. Fillets
+  and chamfers are ordinary arcs and lines.
 - **D13.** Finishing output is part geometry with G41 (OD) or G42 (ID); the control applies the
-  nose radius. FreeCAD displays and simulates the nose-radius path. Header comments and the
+  nose radius. FreeCAD displays and simulates the nose-centre path. Header comments and the
   setup sheet state each tool's radius.
 - **D14.** FreeCAD writes only the tool number. The user keeps the lathe tool table in step with
   FreeCAD.
-- **D15.** Geometry other than lines and circles is approximated within a configurable
-  tolerance.
+- **D15.** Parts are lines, arcs and threads. B-spline edges that are exact lines or arcs
+  (FreeCAD's fillets and chamfers on cones) are recognised; any other curve is refused.
+- **D16.** The lathe knows a tool's number, type and nose radius only. The insert's shape
+  lives in the FreeCAD ToolBit; FreeCAD checks what the insert can reach and simulates the cut.
+- **D17.** Feeds and speeds will come from an insert and material database, as a provider for
+  FreeCAD's feeds-and-speeds resolver (later).
 
 ## Status
 
@@ -56,23 +66,28 @@ lathe by USB stick; results come back as short text.
   the N number; CSS, feed per rev, G137 and G21 work; segments of 0.0002 in fail compensation.
 - Results: `machine-tests/results/round1/`, `round2/`.
 - Development (does not wait for the machine):
-  1. Repository skeleton and desk tests, starting from rounds 1–2 (design.md §2, §9).
-  2. Minimal slice: FreeCAD section → contour → finishing `.CAM` with header and setup sheet,
-     plus one G137 thread. Golden files.
-  3. Roughing file from LibLathe passes.
-  4. Raise the LibLathe contour-output idea with its author (design.md §8).
+  1. In the fork: the `protolathe` package and desk tests, starting from rounds 1–2
+     (SLX.md §2, §11).
+  2. Minimal slice: section → contour → Finish operation → finishing `.CAM` with header and
+     setup sheet, plus one G137 thread. Golden files.
+  3. Reach check and simulation of the Finish operation.
+  4. Roughing and grooving files from the addon's operations.
 - Alongside: round 3 (`machine-tests/CHECKLIST.md`) checks G40 with R, the shortest segment
-  and a real cut. Its answers change settings in the machine profile (design.md §7), not the
+  and a real cut. Its answers change settings in the machine profile (SLX.md §9), not the
   plan.
 
 ## Sources (not committed; `downloads/` is git-ignored)
 
-- `downloads/FreeCAD/`: FreeCAD source, 27.1.0dev; CAM is in `src/Mod/CAM`.
-- `downloads/TurningAddon/`: <https://github.com/dubstar-04/TurningAddon> v6.1.
+- `downloads/FreeCAD/`: FreeCAD source, 27.1.0dev, for reading; CAM is in `src/Mod/CAM`. The
+  installed FreeCAD is 26.3.0.
+- `downloads/TurningAddon/`: upstream <https://github.com/dubstar-04/TurningAddon> v6.1, for
+  comparison with the fork.
 - `downloads/liblathe-main/`: <https://github.com/dubstar-04/LibLathe> 0.6.1.
 - `downloads/prototrak_trl_1630_sx_programming_manual.pdf` (SWI 24494 v032117; PDF page =
   printed page + 4) and its text `prototrak_trl_1630sx_manual.txt`.
 - `downloads/autodesk/prototrak_turning.cps`: Autodesk "ProtoTRAK Turning" post, revision 44252,
   from <https://cam.autodesk.com/posts/post.php?name=prototrak+turning>.
 - `downloads/swi/23576_manual.pdf`: SWI DXF Converter manual.
+- `downloads/autodesk/tooling-schema/`: Autodesk's Fusion tool library schema and samples, from
+  <https://cam.autodesk.com/hsmtools> (turning tools with cutting-data presets).
 - `downloads/github/prototrak.cps`: 2011 HSMWorks ProtoTRAK GCD post (mill; history only).
