@@ -17,7 +17,14 @@ tool, Rough, Turn Finish, Turn Thread, Post Process. Done and tested:
   at once, no test.
 - Thread with no relief: Ends In Material on the Thread operation. The check lets the insert
   cut its own run-out and refuses a thread too close to a shoulder. Fixture `thread_shoulder`.
-- Every thread is cut on a face: the Thread operation takes one outside cylinder face (Thread
+- Bore finishing: Turn Finish has a Mode. Internal cuts the bore's contour with G42, in and out
+  along Z. `protolathe/bore.py` is the geometry, `PathTurnBore.py` the checks: the insert against
+  the near wall and the far side, and the bar against its Smallest Bore, a number on the Tool
+  Controller. Tool preset "CCMT in SCLCR bar". Golden `bushing_bore.CAM`.
+- Internal threads: the Thread operation takes a bore face. The bore is XM and the class gives XB;
+  G138 with SI0. A through bore is threaded RunOut pitches (1) past the back. The fork makes its
+  own passes and checks, since LibLathe threads outsides only. Golden `thread_id.CAM`.
+- Every thread is cut on a face: the Thread operation takes one cylinder face (Thread
   Face page, or select the face before starting Turn Thread) and is refused without one. Start
   and final depth come from the model (`threaded_length` and `stroke` in
   `protolathe/threads.py`) and follow it; a typed depth replaces them. The end is the middle
@@ -38,19 +45,25 @@ tool, Rough, Turn Finish, Turn Thread, Post Process. Done and tested:
 - Fed approach: a rapid into a cut stops one nose radius plus 1 mm (`FEED_IN` in the post) short
   and the rest is fed.
 - Post processor `prototrak`, machine definition, VNMG-in-MVJNR tool preset, 35° insert shape.
+- WNMG-in-MWLNR tool preset and the trigon insert shape, `Iso_W`. The preset is a 080408 (1/2 in
+  circle, 0.8 mm nose).
 - Turning Speed and Feed page holds every speed and feed; post and simulator read it.
+- Panel help: `PathTurnHelp.py` holds every tooltip and the text and diagram at the bottom of each
+  tab; `PathTurnHelpGui.py` shows them. Diagrams are SVG files in `Gui/Resources/Diagrams`. Turn
+  Finish has Lead-in and Lead-out fields. Turn Finish and the Speed and Feed page have their own icons.
 - Fixes to upstream bugs met on the way: job editor Setup Sheet page, shallow ToolBit load,
   stock a few microns off axis, surface speed refused on an inch machine.
 
 Checks, all passing when last run, from the fork root:
 
-    .venv/bin/pytest                                              318 desk tests
-    <freecadcmd> tests/freecad/run.py                             100 FreeCAD tests
+    .venv/bin/pytest                                              346 desk tests
+    <freecadcmd> tests/freecad/run.py                             145 FreeCAD tests
     .venv/bin/python -m unittest tests.test_spindle_gui tests.test_spindle_commands \
         tests.simulation.test_seek tests.simulation.test_motion \
         tests.test_toolbit_shape_compat tests.test_tool_library_adapter      96 upstream tests
     .venv/bin/ruff check protolathe tests/protolathe tests/freecad posts Tools/make_shapes.py \
-        PathTurnScripts/PathTurnSection.py PathTurnScripts/PathTurnFinish*.py
+        PathTurnScripts/PathTurnSection.py PathTurnScripts/PathTurnFinish*.py \
+        PathTurnScripts/PathTurnBore.py PathTurnScripts/PathTurnHelp*.py
 
 I never run git. What is committed in either repository is unknown to me; each reply listed the
 files its step left uncommitted.
@@ -68,6 +81,10 @@ Verified only headless or with FreeCAD's GUI run offscreen:
 - The Thread Face page and the thread options, by clicking. Offscreen they work: the page takes
   one face and replaces it with the next, the selection filter passes outside cylinders only,
   the fields reach the operation, a typed size or pitch makes a special thread.
+- Turn Finish in Internal mode and a thread on a bore, by clicking. Offscreen the panels work:
+  Mode, Smallest Bore, Run-out, the bore's classes and limits, the typed major diameter.
+- The tabs' help and the lead fields, by clicking. Offscreen they work in dark and light themes: the
+  text and diagram follow Mode, Direction and the thread face, and stay last when the tool changes.
 - Create ToolBit and Add to job in the Turning Tool Library, by me. The user did both.
 
 ## For the Windows 11 install test
@@ -91,39 +108,30 @@ plan's step 1, which changes no output. Its open decisions (section 7) are the u
 
 ## Open questions for the user
 
-- W (trigon) insert shape: not built. It needs a new parametric sketch; C is the stand-in.
+- The Tool Controller tab in an operation's panel edits the shared Tool Controller, as the Speed and
+  Feed tab does. The user finds that unclear and leans toward removing the tab. To be decided first.
+- Rear tool posts: wanted at all? Only for a second toolholder behind the spindle axis.
 - Should the Turning Tool Library's New library offer to fill it with the bundled tools?
 - `design.md` reappeared in this repository after it was moved to the fork as `SLX.md`. It is
   the older text. Delete it, or keep it?
 - This repository's README still names the GitHub account in two places.
 - Insert codes and holder codes of the tools actually used, for presets and fixtures.
+- The boring and internal threading bars: insert codes, smallest bores, tip radius. A 1-8 2B needs a
+  tip of 0.0105 in or less.
 - The threading insert's tip radius. The bundled tool holds a 0.05 mm placeholder, and machine
   test D4's minor diameter is for a tip of radius 0.002 in.
 - Is 1 mm the right fed approach for roughing, and should it be a setting of the operation?
 
 ## Next development steps, in order
 
-1. Internal threads, on a bore face. Open decisions are the user's: how far a thread runs out
-   of a through bore, and whether bores (step 2) come first. The bore is XM and the class
-   gives XB: `cut_diameter(..., internal=True)` and `thread_limits` already hold both.
-   - XB, the major diameter, cannot come from the bore and the pitch: a bore is cut oversize by
-     an amount the class leaves free (1-8 2B: bore 0.865–0.890, major 1.000; fixture
-     `thread_id`'s 0.876 bore would give 1.011). `thread_limits.blanks(…, internal=True)` finds
-     the thread a bore is for.
-   - `threaded_length` takes the inside contour mirrored in X: a relief is a groove deeper
-     than the major, a wall a step to a smaller diameter. A through bore is a third way to end.
-   - LibLathe's thread operation is external only: the fork needs its own display passes, its
-     own check of the insert against a bore's floor, and a check that the bar fits. Only the
-     insert is modelled (Internal mode mirrors it), so the tool needs a smallest-bore value.
-   - `SI0` and an approach from inside the bore in the post.
-2. Bores: finish the inside contour with G42 and boring tools.
-3. Polish: lead-in and lead-out fields in the task panel, proper icons (Turn Finish uses a copy
-   of the Profile icon), Rear tool posts.
-4. Sketch input. A sketch revolved in a Body already works; this is for a bare sketch.
-5. Later: setup sheet, drill and bore cycles, feeds-and-speeds provider, a Thread
+1. The Tool Controller tab, as decided.
+2. Sketch input. A sketch revolved in a Body already works; this is for a bare sketch.
+3. Later: setup sheet, drill and bore cycles, feeds-and-speeds provider, a Thread
    operation filled from a PartDesign Hole.
 
-Roughing and grooving files are not to be trusted at the lathe before round 3's D1 answer.
+Roughing and grooving files are not to be trusted at the lathe before round 3's D1 answer, nor
+internal threads before D5 and D6. Round 3 cuts nothing inside: no G42 bore and no internal thread.
+The first of each is a test cut.
 
 ## Machine tests still owed
 
@@ -141,7 +149,8 @@ control that the fork's current and next steps rest on:
   rounded I and K. Its thread is one cut on a face. If it does not open, D5C is the same
   thread as G92; `thread_cycle` in `protolathe/machine.py` then becomes "G92".
 - D6: an inside thread in air, as G138 with SI0: what the event shows, whether the passes run
-  from XM out to XB, which way the tool pulls out. For internal threads.
+  from XM out to XB, which way the tool pulls out. The fork's internal threads assume SIDE inside, XM to XB, and
+  pulling out toward the axis. Pulling out the other way would hit the part: no fix in the post.
 - D7: the 155-line roughing program opens, and how fast.
 - D8: a file with line feeds only opens. If so, INSTALL.md's conversion step can go.
 
@@ -166,6 +175,14 @@ changes. Not asked: an arc of exactly 180° (the fork never writes one).
 - **Tests must not depend on the user's saved machine.** They load the fork's own file.
 - **FreeCAD's B-spline fillets** are exact arcs only at the surface seam; elsewhere within
   0.00003 mm. Recognition tolerance is 0.0001 mm for that reason.
+- **LibLathe closes a contour toward the axis**, so a bore's contour means its air, not its wall.
+  The bore checks mirror it, x to span - x.
+- **A final depth at the edge of a square relief** touches the relief's near wall, which faces the
+  chuck. `without_undercut_end` drops it.
+- **A bore is for the size about 0.98 pitch above it**, the middle of 2B and 6H, not 1.08 as on the
+  basic profile: bores are made oversize.
+- **Until a face is picked Turn Thread takes a tool of either Mode**, or a job with only an internal
+  one cannot create the operation.
 - **A thread stroke must end in a relief** wide enough for the insert's flanks, or LibLathe's own
   check refuses the Thread operation and the post will not post it.
 - **The room a thread face keeps from a shoulder is exact**: with 0 mm added the check refuses
@@ -211,6 +228,14 @@ changes. Not asked: an arc of exactly 180° (the fork never writes one).
 - **LibLathe's geometry classes are compiled.** `dir()` and `__doc__` in `freecadcmd` show their
   methods; `isInside`, `sdv` and `validateToolSweeps` are the useful ones. The run-out check
   overrides `ThreadOP._threaded_part`, a private method of the pinned 0.6.1.
+- **FreeCAD's Copy of a Tool Controller drops the addon's properties**: speed mode, surface speed,
+  feed per revolution, RPM limit and smallest bore go back to their defaults.
+- **An offscreen panel needs `ViewProvider(vobj, Command.res)` and its `panel` set**, or changes to the
+  operation never reach the pages.
+- **A wrapped label's height for a width is never less than its minimum height.** Set that to 0 first.
+- **A sketch's arcs can solve to a negative radius** when a driven size moves them far. `Iso_W`'s
+  sketch holds sharp corners only and a PartDesign fillet rounds them.
+- **`SHAPES="Iso_W"` rebuilds one insert shape**, leaving the other `.fcstd` files untouched.
 - **`PARTS="name"` rebuilds one fixture**, leaving the other `.FCStd` files untouched.
 - **A pitch is written to four decimals**: 12 threads per inch goes out as PI0.0833.
 - **`UPDATE_GOLDEN=1` rewrites every golden file.** Copy `tests/freecad/golden` aside first and
