@@ -1,4 +1,4 @@
-# Working notes (state at the end of 2026-12-11)
+# Working notes (state at the end of 2026-12-14)
 
 For picking the work up. The design is `../TurningAddon/SLX.md`; the manual steps are
 `../TurningAddon/INSTALL.md`. This file holds what neither of those says.
@@ -15,9 +15,26 @@ tool, Rough, Turn Finish, Turn Thread, Post Process. Done and tested:
   with G40 (`Passes` in `cam.py`). Tested: Rough toward the chuck, Rough Radial (facing), a
   thread relief with the grooving tool, Profile. Drill and Part-off post the same way; looked
   at once, no test.
-- Thread with no relief: Ends In Material on the Thread operation (property editor). The check
-  lets the insert cut its own run-out and refuses a thread too close to a shoulder. Fixture
-  `thread_shoulder`.
+- Thread with no relief: Ends In Material on the Thread operation. The check lets the insert
+  cut its own run-out and refuses a thread too close to a shoulder. Fixture `thread_shoulder`.
+- Every thread is cut on a face: the Thread operation takes one outside cylinder face (Thread
+  Face page, or select the face before starting Turn Thread) and is refused without one. Start
+  and final depth come from the model (`threaded_length` and `stroke` in
+  `protolathe/threads.py`) and follow it; a typed depth replaces them. The end is the middle
+  of a relief, kept clear of a shoulder behind it.
+- Every thread has a class and is posted as G138: XB is the face, the major diameter, and XM
+  the minor the insert's tip is cut to, which is the middle of the class's pitch diameter less
+  0.866 pitch plus twice the tool's TipRadius (`cut_diameter`). The panel has size (nearest
+  the face unless chosen), pitch, and class (2A or 6g unless chosen); a typed size or pitch
+  makes a special thread, which still has a class. A face outside the class's major limits
+  warns, names them and posts. Custom is a typed pitch and minor diameter. The header carries
+  the thread, both diameters, the tip radius and the class's major and pitch diameter limits.
+  G137 is not written; G92 is the fallback, switched by `thread_cycle` in the machine profile.
+  Its speed page has the RPM and no feed. SLX.md §6.
+- Thread limits come from formulas, not a table: `protolathe/thread_limits.py` gives the
+  limits of any Unified (ASME B1.1) or ISO metric (ISO 965-1) thread, external and internal,
+  with the standards' classes, and of special ones (UNS on nine pitches; ISO by the formulas
+  its tables came from).
 - Fed approach: a rapid into a cut stops one nose radius plus 1 mm (`FEED_IN` in the post) short
   and the rest is fed.
 - Post processor `prototrak`, machine definition, VNMG-in-MVJNR tool preset, 35° insert shape.
@@ -27,11 +44,11 @@ tool, Rough, Turn Finish, Turn Thread, Post Process. Done and tested:
 
 Checks, all passing when last run, from the fork root:
 
-    .venv/bin/pytest                                              292 desk tests
-    <freecadcmd> tests/freecad/run.py                             77 FreeCAD tests
+    .venv/bin/pytest                                              318 desk tests
+    <freecadcmd> tests/freecad/run.py                             100 FreeCAD tests
     .venv/bin/python -m unittest tests.test_spindle_gui tests.test_spindle_commands \
         tests.simulation.test_seek tests.simulation.test_motion \
-        tests.test_toolbit_shape_compat tests.test_tool_library_adapter      95 upstream tests
+        tests.test_toolbit_shape_compat tests.test_tool_library_adapter      96 upstream tests
     .venv/bin/ruff check protolathe tests/protolathe tests/freecad posts Tools/make_shapes.py \
         PathTurnScripts/PathTurnSection.py PathTurnScripts/PathTurnFinish*.py
 
@@ -47,7 +64,10 @@ Verified only headless or with FreeCAD's GUI run offscreen:
 - The machine template route in Preferences, CAM, Assets (labels read from code).
 - The simulator's animation. Only the speeds it computes were checked.
 - A Rough operation made and posted through the GUI. Its task panel is upstream's.
-- Ends In Material, set in the property editor and posted through the GUI.
+- Ends In Material, set on the panel and posted through the GUI.
+- The Thread Face page and the thread options, by clicking. Offscreen they work: the page takes
+  one face and replaces it with the next, the selection filter passes outside cylinders only,
+  the fields reach the operation, a typed size or pitch makes a special thread.
 - Create ToolBit and Add to job in the Turning Tool Library, by me. The user did both.
 
 ## For the Windows 11 install test
@@ -63,6 +83,12 @@ Verified only headless or with FreeCAD's GUI run offscreen:
   only tried on macOS.
 - The machine must be added from the template once per computer (INSTALL.md step 5).
 
+## Second machine: Fanuc 6T
+
+`fanuc-6t-plan.md` is the plan; nothing of it is built. The 6T-Model B operator's manual
+(B-54024E/01) and its OCR text are in `downloads/fanuc-6t/`, which git ignores. Start with the
+plan's step 1, which changes no output. Its open decisions (section 7) are the user's.
+
 ## Open questions for the user
 
 - W (trigon) insert shape: not built. It needs a new parametric sketch; C is the stand-in.
@@ -71,38 +97,56 @@ Verified only headless or with FreeCAD's GUI run offscreen:
   the older text. Delete it, or keep it?
 - This repository's README still names the GitHub account in two places.
 - Insert codes and holder codes of the tools actually used, for presets and fixtures.
+- The threading insert's tip radius. The bundled tool holds a 0.05 mm placeholder, and machine
+  test D4's minor diameter is for a tip of radius 0.002 in.
 - Is 1 mm the right fed approach for roughing, and should it be a setting of the operation?
 
 ## Next development steps, in order
 
-1. Bores: finish the inside contour with G42 and boring tools; internal threads and the 6H, 2B,
-   3B classes.
-2. Polish: lead-in and lead-out fields in the task panel, proper icons (Turn Finish uses a copy
-   of the Profile icon), Rear tool posts, the thread-diameter check against class limits.
-3. Sketch input.
-4. Later: setup sheet, drill and bore cycles, G138, feeds-and-speeds provider.
+1. Internal threads, on a bore face. Open decisions are the user's: how far a thread runs out
+   of a through bore, and whether bores (step 2) come first. The bore is XM and the class
+   gives XB: `cut_diameter(..., internal=True)` and `thread_limits` already hold both.
+   - XB, the major diameter, cannot come from the bore and the pitch: a bore is cut oversize by
+     an amount the class leaves free (1-8 2B: bore 0.865–0.890, major 1.000; fixture
+     `thread_id`'s 0.876 bore would give 1.011). `thread_limits.blanks(…, internal=True)` finds
+     the thread a bore is for.
+   - `threaded_length` takes the inside contour mirrored in X: a relief is a groove deeper
+     than the major, a wall a step to a smaller diameter. A through bore is a third way to end.
+   - LibLathe's thread operation is external only: the fork needs its own display passes, its
+     own check of the insert against a bore's floor, and a check that the bar fits. Only the
+     insert is modelled (Internal mode mirrors it), so the tool needs a smallest-bore value.
+   - `SI0` and an approach from inside the bore in the post.
+2. Bores: finish the inside contour with G42 and boring tools.
+3. Polish: lead-in and lead-out fields in the task panel, proper icons (Turn Finish uses a copy
+   of the Profile icon), Rear tool posts.
+4. Sketch input. A sketch revolved in a Body already works; this is for a bare sketch.
+5. Later: setup sheet, drill and bore cycles, feeds-and-speeds provider, a Thread
+   operation filled from a PartDesign Hole.
 
 Roughing and grooving files are not to be trusted at the lathe before round 3's D1 answer.
 
 ## Machine tests still owed
 
-Round 3 (`machine-tests/CHECKLIST.md`) has not been run: D1 G40 with R, D2 shortest segment, D3
-real cut, D4 a thread that stops in material. D4 decides two things:
+Round 3 (`machine-tests/CHECKLIST.md`) has not been run. It holds every open question about the
+control that the fork's current and next steps rest on:
 
-- RING or FADE where the thread stops. The user's part needs FADE: no relief, and no ring of
-  thread depth round the part. RING means G137 cannot make it.
-- Whether passes at a plunge angle run past Z END: `thread_infeed_overruns` in the machine
-  profile, now assumed true.
+- D1: does CENTER (G40) use R? Roughing and grooving files wait for it.
+- D2: the shortest segment under G41.
+- D3: a real finishing cut, measured.
+- D4: a 1-12 UNF-3A thread, as G138, that stops in material. RING or FADE where it stops: the
+  user's part needs FADE (no relief, and no ring of thread depth round the part); RING means
+  the control cannot make it. Whether passes at a plunge angle run past Z END
+  (`thread_infeed_overruns`, assumed true). X on the last pass: whether the control cuts to XM.
+- D5: a program posted by the fork opens: a G138 with an N number, negative X, an arc with
+  rounded I and K. Its thread is one cut on a face. If it does not open, D5C is the same
+  thread as G92; `thread_cycle` in `protolathe/machine.py` then becomes "G92".
+- D6: an inside thread in air, as G138 with SI0: what the event shows, whether the passes run
+  from XM out to XB, which way the tool pulls out. For internal threads.
+- D7: the 155-line roughing program opens, and how fast.
+- D8: a file with line feeds only opens. If so, INSTALL.md's conversion step can go.
 
-Candidates for the next round, best taken from a posted file of a real part:
-
-- An arc whose I and K do not land on the last decimal.
-- A G137 block with an N number.
-- A negative X: the lead-in of a face starts past centre.
-- A file with line feeds only, if avoiding the conversion on macOS matters.
-- An arc of exactly 180°, to see what the control does with it (the fork never writes one).
-- A posted roughing file of a real part, about 150 events: does the control open it, and how
-  long does that take?
+`machine-tests/posted.py` makes D5 and D7 from the fork; run it again if the fork's output
+changes. Not asked: an arc of exactly 180° (the fork never writes one).
 
 ## Things learned the hard way
 
@@ -124,6 +168,38 @@ Candidates for the next round, best taken from a posted file of a real part:
   0.00003 mm. Recognition tolerance is 0.0001 mm for that reason.
 - **A thread stroke must end in a relief** wide enough for the insert's flanks, or LibLathe's own
   check refuses the Thread operation and the post will not post it.
+- **The room a thread face keeps from a shoulder is exact**: with 0 mm added the check refuses
+  it as contact, with 0.03 mm it passes; `SHOULDER_ROOM` adds 0.1 mm.
+- **The middle of a relief is not always safe**: on `thread_od` the insert's flank would touch
+  the shoulder behind the relief if the deepest passes overrun Z END as assumed, so the face
+  gives Z-1.2074, not the middle at Z-1.2213. With a plunge angle of 0, or once D4 shows no
+  overrun (`thread_infeed_overruns`), it is the middle. A final depth typed by hand has no such
+  check. The numbers were for a thread cut to the basic minor diameter; with a class and a
+  0.4 mm tip the end is Z-1.1991.
+- **A Thread operation saved with a size and class keeps those two properties**, hidden and
+  unused. It is refused until it is given a face.
+- **A sharp insert cuts under the class's minor diameter**: the root is where the pitch diameter
+  puts it, so a tip smaller than the thread form's root radius goes deeper. With the bundled
+  0.05 mm tip a 1-8 UNC-2A is cut to 0.8091, and the fixture's 0.82 relief is no relief. The
+  tests give the tool 0.4 mm for 8 threads per inch and 0.25 mm for 12.
+- **An editable list emits `activated`, not `currentIndexChanged`,** when the entry a typed
+  value replaced is chosen again.
+- **FreeCAD loads a post's module without registering it** in `sys.modules`. Its globals are
+  reached through a method: `type(processor)._convert.__globals__`.
+- **The turning panels' selection filter passes hole-like faces only** (`TURNGate`). Turn Thread
+  has its own, `ThreadFaceGate` in `PathTurnBaseGui.py`.
+- **Two tool controllers in a job make FreeCAD's GUI ask which to use** when an operation is
+  created: a modal dialog, which hangs an offscreen check. Give the job one.
+- **Rebuilding a sketch's geometry breaks a face link**; moving its points does not. A broken
+  link stops the operation with a base geometry error.
+- **`moveGeometry` is the sketch method** in FreeCAD 26.3; `movePoint` is gone.
+- **FreeCAD's CAM thread tables have wrong rows**: 16 of about 600, listed with their faults in
+  `tests/freecad/test_thread_limits.py`. They also mix two conventions for an external inch
+  thread's minor diameter.
+- **Printed Unified tables differ by one in the last place** from any single rounding rule.
+  Rounding the allowance and tolerances to four places before making the limits matches most.
+- **ISO 965's tables are not the formulas rounded to the nearest preferred number** (major
+  tolerance at pitch 4, the g deviation at 0.75). The grade 6 tables are held as printed.
 - The fixture `thread_od` was changed on 2026-12-10 (relief three pitches wide, shoulder X1.25).
 - **LibLathe ends its rapids on the stock**: the reference point lands on the stock's face or
   diameter, so a Tip centre nose is one radius into it. The post's fed approach covers this.
