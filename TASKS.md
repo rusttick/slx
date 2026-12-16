@@ -1,0 +1,32 @@
+# Build list, 2026-12-15
+
+Assumption for all of it: with a radius in the tool table G40 follows the nose centre, and G41/G42 cut the
+programmed size (`turning_baseline.md`). D3 proves it or not.
+
+| # | Task | State |
+|---|---|---|
+| 1 | Post: passes as the part's edge with G41/G42, approach and departure of at least R | built |
+| 2 | Rough: toward the chuck only, passes at round diameters from the stock, Enter Recesses (on), ramped entry | built |
+| 3 | Rough: skip grooves that have a Turn Groove, list what it cannot reach | built |
+| 4 | Turn Face: G42 toward the centre | built |
+| 5 | Turn Groove: from a face, G40, R 0, chuck-side corner | built |
+| 6 | Radius check at each tool change, on by default, a machine setting | built |
+| 7 | Reach: 2 degree free cutting angle; say that the holder is not checked; warn when nose radius exceeds depth of cut | built |
+| 8 | Profile and Chamfer off the toolbar and menu | built |
+| 9 | Panels, help, icons, registration | built, opened off screen |
+| 10 | Tests, docs, golden files | done |
+| 11 | A posted program for the next visit | done: D10 |
+| 12 | G40 and the sense of left and right as machine settings | done |
+| 13 | Grooves in a bore | done |
+| 16 | The machine editor explains itself | done |
+| 17 | Limits from any point, edge or face | done |
+| 18 | Turn Finish: exactly the faces picked, or the whole outside as now | done |
+| 20 | Header warning for outside threads deeper than the pull-out, a machine setting | done |
+| 22 | Nose radius applied by the control or by FreeCAD, a machine setting | done |
+| 21 | The move after a thread, checked against what is in front of it | **next** |
+| 19 | Live centre: keep every operation and the radius check clear of it | after the chuck and whole toolholders are modelled |
+| 14 | Left-hand tools, cutting away from the chuck | after D3 |
+| 15 | Left-hand threads | after D11 |
+
+Not built: the holder in the checks (the panels say so), grooves in a face, a last roughing pass along
+the contour.

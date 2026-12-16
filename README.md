@@ -15,6 +15,10 @@ lathe by USB stick; results come back as short text.
 - [SLX.md](../TurningAddon/SLX.md), in the fork: architecture, contour and arcs, reach check,
   threads, compensation, preview, tests.
 - [tool-data-standards.md](tool-data-standards.md): insert, tool and material data (later).
+- [turning_baseline.md](turning_baseline.md): the rules the fork follows, where each comes from, and
+  whether this lathe has been shown to follow it.
+- [turning_cam_structure.md](turning_cam_structure.md): how other CAM systems and controls structure
+  turning and handle nose radius, with sources.
 - [machine-tests/](machine-tests/README.md): programs for the lathe and the results.
 - `instructions.md`: the original brief.
 
@@ -64,7 +68,9 @@ branch `slx`). This repository holds the docs and the machine tests.
 - Round 1: `.CAM` mapping for G00/G01/G02/G03; G02 is a convex OD corner; I is a radius.
 - Round 2: G41 = LEFT = outside on an OD; G40 still applies R; comments show 9 characters with
   the N number; CSS, feed per rev, G137 and G21 work; segments of 0.0002 in fail compensation.
-- Results: `machine-tests/results/round1/`, `round2/`.
+- Round 3 so far: G40 keeps the nose centre on the path, G138 opens, inside threads pull out toward
+  the axis, line feeds alone are accepted, long files open at once.
+- Results: `machine-tests/results/round1/`, `round2/`, `round3/`.
 - Development (does not wait for the machine):
   1. In the fork: the `protolathe` package and desk tests, starting from rounds 1–2
      (SLX.md §2, §11).
@@ -72,9 +78,8 @@ branch `slx`). This repository holds the docs and the machine tests.
      setup sheet, plus one G137 thread. Golden files.
   3. Reach check and simulation of the Finish operation.
   4. Roughing and grooving files from the addon's operations.
-- Alongside: round 3 (`machine-tests/CHECKLIST.md`) checks G40 with R, the shortest segment
-  and a real cut. Its answers change settings in the machine profile (SLX.md §9), not the
-  plan.
+- Left of round 3 (`machine-tests/CHECKLIST.md`): a real finishing cut, and a thread that ends in
+  material.
 
 ## Sources (not committed; `downloads/` is git-ignored)
 

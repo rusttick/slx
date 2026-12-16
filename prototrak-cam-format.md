@@ -3,7 +3,7 @@
 Sources: SWI manual 24494 (sections 5, 7, 8, 10, 12.12; text in
 `downloads/prototrak_trl_1630sx_manual.txt`), Autodesk's "ProtoTRAK Turning" post
 (`downloads/autodesk/prototrak_turning.cps`), and machine session 1
-(`machine-tests/results/round1/`, `round2/`). Unconfirmed items are marked *(untested)*.
+(`machine-tests/results/round1/`, `round2/`, `round3/`). Unconfirmed items are marked *(untested)*.
 
 ## 1. Events
 
@@ -50,12 +50,11 @@ Confirmed at the machine:
 - **I is a radius increment** (incremental from the arc start, like K).
 - **G40 → CENTER, G41 → LEFT, G42 → RIGHT.** An OD cut toward the chuck, tool outside, is
   **G41**. RIGHT and LEFT each move the tool by R from the CENTER position.
-- **G40 does not ignore R.** Compensation still runs under CENTER with R > 0 (C3 failed with
-  R 0.0001 and passed with R 0), and CENTER sits R away from LEFT. Most likely CENTER puts the
-  nose centre on the programmed path. *(To confirm.)*
-- **Shortest segment:** with any R > 0, compensation fails ("Warning 5664 … Mill to mill tool
-  compensation failed") on segments 0.0002 in long; 0.001 in passed. Keep segments ≥ 0.001 in
-  *(bracket to confirm)*.
+- **Under G40 the centre of the nose follows the programmed path.** The control still uses R: with
+  R 0.25 the DRO, which shows the tip, read 0.25 deeper in X and in Z than with R 0 (air run; not yet
+  proven by a cut). The events and LOOK show the programmed numbers.
+- **Shortest segment:** 0.0003 in ran under G41 round outside corners with R 0.0313. 0.0002 in fails with any
+  R > 0 ("Warning 5664 … Mill to mill tool compensation failed"). Keep segments ≥ 0.0005 in.
 - **Comments:** each event's comment field shows the block's N number (`N0` without one), then
   the comment text, cut to 9 characters in all (`N70 FACE `). Comments not on a motion block
   are not shown. So N numbers tie each event to its line in the file; the text itself is
@@ -63,6 +62,12 @@ Confirmed at the machine:
 - **G96 S400 → SURFACE SPEED 400; G99 F0.005 → FEED PER REV 0.0050.** F is in/min under G98.
 - **G137** `XB+1.0000A ZB+0.2500A XE+1.0000A ZE-1.0000A PI0.1250 NP08 SP01 A29.500 SI1 ST01
   S0300 T12` → THREAD, side OUTSIDE (SI1 = outside), pitch 0.125, 1 start.
+- **G138** with `XM` → custom THREAD with that X MINOR, also with an N number. SI0 → INSIDE: passes
+  go from XM out to XB and the tool pulls out toward the axis.
+- **A G00 after a thread makes no event** when it goes back to where the G00 before the thread went.
+- **Repeated coordinates may be left out** of G00 and G01 blocks (AIR.CAM).
+- **Line ends:** carriage return and line feed, or a line feed alone.
+- A negative X, and an arc whose I and K are rounded, open. 155 lines (125 events) open at once.
 - **G21 switches the control to mm** (status line and DRO) and converts correctly. G20/G21
   must always be written.
 - Accepted without error: lower-case comments, comments before `%`, a leading `%`, `O`
@@ -71,14 +76,13 @@ Confirmed at the machine:
 From the manual and the Autodesk post, *(untested)*:
 
 - Decimal point mandatory. 4 decimals inch, 3 mm. `%` ends the file.
-- Line ends: carriage return and line feed (manual p. 107, note 3). Page 104 also says a line
-  feed alone ends a line; every file the lathe has accepted used CR LF. FreeCAD's Post Process
-  dialog writes the computer's own line ends, so files made on macOS need converting.
+- A repeated G00 or G01 may be left out too ("all information is modal").
 - T1–T99 with M06; no T0101. Offsets, modifiers and home come from the control.
 - Feed limits: 0.1–99.9 in/min; 0.001–0.099 in/rev.
 - G83 peck drill, G85 bore, G92 simple thread (one X per pass; angle, spring and starts fixed).
 - G130 legacy peck drill: `G130 ZB+0.1000A ZE-1.0000I NP04 T05 S0600 RV0.004`.
-- G138 custom thread: G137's words plus `XM` (minor diameter). SI0 = inside.
+- How far a thread pass pulls out: the manual says 0.050 in. Measured from the pass, that does not
+  clear a thread deeper than 0.050.
 - Everything else is ignored, including G50 (max RPM). No `.CAM` route to CYCLE, GROOVE, TAP,
   REPEAT, Conrad or chamfer.
 

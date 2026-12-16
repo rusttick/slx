@@ -37,9 +37,9 @@ worse: ABS SET in DRO with the *new* (unset) tool number moves the reference for
    +X toward the operator, +Z away from the chuck.
 2. **Tool numbers are a contract.** FreeCAD writes only `Tn M06`. The user keeps the lathe's
    tool table (type, R) in step with FreeCAD's tools; the header lists the R each tool needs.
-3. **Nose compensation happens once.** Finishing: part geometry with G41 on an OD (G42 on an
-   ID), and the control applies R. Roughing: FreeCAD's nose-centre path with G40 (a machine-profile
-   setting). G40 is not "no compensation": the control still uses R under CENTER.
+3. **Nose compensation happens once.** Every cut with a nosed insert, roughing included, is part geometry with G41 on
+   an OD and G42 on an ID, and the control applies R from the tool table. The machine setting Nose radius applied by
+   can give the job to FreeCAD instead: then the file is the tool's path with G40, for one insert radius.
 4. **Header comments** state every setting the program assumes: units, ABS 0 and how to set it,
    home, max RPM, tool list with radii, stock. The control doesn't show them (an event comment
    shows 9 characters), so the same text goes on the printed setup sheet.

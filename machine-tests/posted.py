@@ -6,14 +6,10 @@ Writes machine-tests/posted/*.CAM exactly as the fork's post processor returns t
 is expected beside this repository, in ../TurningAddon, and installed in FreeCAD. Run it again
 when the fork's output changes, then run generate.py.
 
-D5   Turn Finish and a Turn Thread, 1-8 UNC-2A on a face of fixture thread_od, with an R0.02
-     fillet added between the lead-in chamfer and the thread blank. The thread is a G138.
-D5A  the Turn Finish alone; D5B the Turn Thread alone; D5C the Turn Thread alone as a G92.
-D7   the fork's golden roughing program for fixture c2_profile.
+D10  a whole stud, fixture thread_od: face, rough, groove, finish and a 1-8 UNC-2A thread, with the
+     radius check at each tool change.
 """
 
-import functools
-import shutil
 import sys
 from pathlib import Path
 
@@ -27,17 +23,10 @@ import Part  # noqa: E402
 from jobs import MACHINE, add_tool, make_job, open_fixture, set_limit, shipped_machine  # noqa: E402
 from Path.Post.Processor import PostProcessorFactory  # noqa: E402
 
-from PathTurnScripts import PathTurnFinish, PathTurnThread  # noqa: E402
+from PathTurnScripts import (  # noqa: E402
+    PathTurnFace, PathTurnFinish, PathTurnGroove, PathTurnRough, PathTurnThread)
 
 IN = 25.4
-BLANK = 0.9905 / 2 * IN  # radius of the thread blank
-
-
-def circle(shape, radius, z):
-    """Name of the circular edge at that radius and Z."""
-    return next(f"Edge{i}" for i, edge in enumerate(shape.Edges, 1)
-                if isinstance(edge.Curve, Part.Circle) and abs(edge.Curve.Radius - radius) < 1e-6
-                and abs(edge.Curve.Center.z - z) < 1e-6)
 
 
 def cylinder(shape, radius):
@@ -46,59 +35,43 @@ def cylinder(shape, radius):
                 if isinstance(face.Surface, Part.Cylinder) and abs(face.Surface.Radius - radius) < 1e-6)
 
 
-def post(job, operations, thread_cycle=None):
-    """The program for those operations; with a thread cycle named, as a control taking that cycle would get it."""
+def d10():
+    document = open_fixture("thread_od")
+    job, _ = make_job(document)
+    job.Machine = MACHINE
+    turning = add_tool(job, bit="vnmg_mvjnr", number=10)
+    grooving = add_tool(job, bit="grooving", number=13)
+    threading = add_tool(job, bit="threading", number=12, TipRadius=0.4)  # mm: an insert made for 8 TPI
+    model = job.Model.Group[0]
+
+    def add(module, tool):
+        operation = module.Create(module.__name__.rsplit("PathTurn", 1)[-1], parentJob=job)
+        operation.ToolController = tool
+        return operation
+
+    face, rough = add(PathTurnFace, turning), add(PathTurnRough, turning)
+    groove, finish, thread = add(PathTurnGroove, grooving), add(PathTurnFinish, turning), add(PathTurnThread, threading)
+    groove.Proxy.addBase(groove, model, cylinder(model.Shape, 0.41 * IN))
+    set_limit(finish, "FinalDepth", -1.0 * IN)
+    face.Proxy.execute(face)  # gives the tools their turning settings
+    for tool, feed in ((turning, 0.006), (grooving, 0.002)):
+        from PathTurnScripts.PathTurnBase import ensure_turning_spindle_properties
+        ensure_turning_spindle_properties(tool, face)
+        tool.SpindleSpeed, tool.TurnFeedMode, tool.TurnFeedPerRev = 600, "Per revolution", feed * IN
+    threading.SpindleSpeed = 300
+    thread.SpringPasses = 1
+    thread.Proxy.addBase(thread, model, cylinder(model.Shape, 0.9905 / 2 * IN))
+    thread.Proxy.setThread(thread, "Imperial", IN / 8, fit="2A")
+    operations = [face, rough, groove, finish, thread]
+    for operation in operations:
+        operation.Proxy.execute(operation)
     processor = PostProcessorFactory.get_post_processor({"job": job, "operations": operations}, "prototrak")
     processor._machine = shipped_machine()
-    names = type(processor)._convert.__globals__  # the post's own module, which FreeCAD loads unregistered
-    profile = names["Machine"]
-    if thread_cycle:
-        names["Machine"] = functools.partial(profile, thread_cycle=thread_cycle)
-    try:
-        ((_, text),) = processor.export2()
-    finally:
-        names["Machine"] = profile
+    ((_, text),) = processor.export2()
+    FreeCAD.closeDocument(document.Name)
     return text
 
 
-def d5():
-    document = open_fixture("thread_od")
-    body, revolution = document.getObject("Body"), document.getObject("Revolution")
-    fillet = body.newObject("PartDesign::Fillet", "Fillet")
-    fillet.Base = (revolution, [circle(revolution.Shape, BLANK, -0.07 * IN)])
-    fillet.Radius = 0.02 * IN
-    document.recompute()
-
-    job, turning = make_job(document)
-    job.Machine = MACHINE
-    finish = PathTurnFinish.Create("TurnFinish", parentJob=job)
-    finish.ToolController = turning
-    set_limit(finish, "FinalDepth", -1.0 * IN)
-    finish.Proxy.execute(finish)
-    turning.TurnFeedMode = "Per revolution"
-    turning.TurnFeedPerRev = 0.004 * IN
-    turning.TurnSpindleMode = "CSS"
-    turning.TurnSurfaceSpeed = 120.0  # m/min
-    turning.TurnMaxSpindleSpeed = 2500
-
-    threading = add_tool(job, bit="threading", number=12, TipRadius=0.4)  # mm: an insert made for 8 TPI
-    threading.SpindleSpeed = 300
-    thread = PathTurnThread.Create("TurnThread", parentJob=job)
-    thread.ToolController = threading
-    thread.SpringPasses = 1
-    model = job.Model.Group[0]
-    thread.Proxy.addBase(thread, model, cylinder(model.Shape, BLANK))
-    thread.Proxy.setThread(thread, "Imperial", IN / 8, fit="2A")
-    thread.Proxy.execute(thread)
-
-    programs = {"D5": post(job, [finish, thread]), "D5A": post(job, [finish]), "D5B": post(job, [thread]),
-                "D5C": post(job, [thread], thread_cycle="G92")}
-    FreeCAD.closeDocument(document.Name)
-    return programs
-
-
 OUT.mkdir(exist_ok=True)
-for name, text in d5().items():
-    (OUT / f"{name}.CAM").write_bytes(text.encode("ascii"))
-shutil.copyfile(FORK / "tests" / "freecad" / "golden" / "c2_rough.CAM", OUT / "D7.CAM")
+(OUT / "D10.CAM").write_bytes(d10().encode("ascii"))
 print("wrote", ", ".join(sorted(path.name for path in OUT.iterdir())), flush=True)

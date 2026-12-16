@@ -5,11 +5,12 @@ later.
 
 - `generate.py`: makes the current round's files. Edit it and re-run; don't edit the outputs.
   It also holds a small model of the converter (which blocks become events), checked against
-  rounds 1–2.
-- `posted.py`, `posted/`: the programs that must be the TurningAddon fork's own output. Run
-  `posted.py` with FreeCAD's `freecadcmd` when the fork's output changes, then `generate.py`.
+  rounds 1–3.
+- `posted.py`, `posted/`: programs made by the TurningAddon fork itself, for a round that needs
+  some: D10.
 - `usb/`: copy into the USB folder `lathe-tests`.
-- `CHECKLIST.md`: the printable run sheet, ending in the reply template.
+- `CHECKLIST.md`: the printable run sheet, ending in the reply template. It says which answers go straight into the
+  addon's machine settings; `generate.py` checks that the fork still calls them that.
 - `results/roundN/`: what came back, with `notes.md`.
 
 ## Round 2 (done)
@@ -17,32 +18,16 @@ later.
 Compensation, finishing file, shortest segment, G137, metric. Programs and results:
 `results/round2/`.
 
-## Round 3 (current, in run order; confirms settings, doesn't block development)
+## Round 3 (current)
 
-No part in the chuck:
+Done: D1, D2, D5, D6, D7, D8. Results: `results/round3/`. Left, in run order:
 
-1. **D1:** the G40 step air-run with T11 at R 0 and then R .25: does CENTER use R? Decides
-   whether roughing and grooving files can be trusted.
-2. **D2:** tiny convex corner breaks of 0.001, 0.0008, 0.0005 and 0.0003 in under G41: the
-   shortest segment. The failing event number identifies the length.
-3. **D5:** open a program the fork posted, a finishing cut and a thread from a face: a G138
-   with an N number, a negative X, an arc with rounded I and K. D5A, D5B and D5C (the thread
-   as a G92) only if it does not open.
-4. **D6:** an inside thread (G138 with SI0) in air: the side the event shows, X on the first
-   and last pass, which way it pulls out. For internal threads.
-5. **D7:** open the fork's roughing program of 155 lines: does it open, how fast?
-6. **D8:** open D1 with line feeds only: can files skip the line-end conversion?
-
-Cutting metal:
-
-7. **D3:** a real finishing cut, two G41 passes to 1.0000 diameter with a shoulder at 0.7500,
-   the insert's true R in the table; measured.
-8. **D4:** a 1-12 thread on D3's part that stops in solid material, 0.25 short of the shoulder,
-   with no relief: does the control leave a ring where the thread stops, or a groove that fades
-   out? It is a G138: X on the first and last pass shows whether the control cuts to the
-   minor diameter the file gives. Also whether passes cut at a plunge angle run past Z END.
-   Run it after D5 has shown that a G138 opens.
-9. The Save As list.
-
-Threads need D5 and D4 most: every thread the fork posts is now a G138, which the control has
-not seen yet.
+1. **D3:** one part with a band cut with G40, a band cut with G41 and a chamfer: which of the two cuts the
+   programmed size? The first metal. Every turning file rests on it.
+2. **D9:** open a file that repeats neither coordinates nor G00 and G01.
+3. **D10:** a whole part from the fork: open it, look at it, and step to the first radius check in the air.
+4. **D4:** a 1-12 thread on a 1.0000 bar that stops in solid material with no relief. Air run first:
+   does the tool clear the thread on its way back? Then: a ring or a groove that fades out, X on
+   every pass, and whether passes at a plunge angle run past Z END. D4B is the same at 150 RPM.
+5. **D11:** a thread cut away from the chuck, in the air: can the control cut left-hand threads?
+6. The Save As list.

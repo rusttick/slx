@@ -1,4 +1,4 @@
-# Working notes (state at the end of 2026-12-14)
+# Working notes (state at the end of 2026-12-15)
 
 For picking the work up. The design is `../TurningAddon/SLX.md`; the manual steps are
 `../TurningAddon/INSTALL.md`. This file holds what neither of those says.
@@ -6,15 +6,24 @@ For picking the work up. The design is `../TurningAddon/SLX.md`; the manual step
 ## Where things stand
 
 The fork can take a turned PartDesign body to a `.CAM` program from FreeCAD's GUI: job, turning
-tool, Rough, Turn Finish, Turn Thread, Post Process. Done and tested:
+tool, Turn Face, Turn Rough, Turn Groove, Turn Finish, Turn Thread, Post Process. Done and tested:
 
 - `protolathe/` core: contour, arcs (120° limit, short-segment merge), rounding, clip, offset,
   profile, threads (G137), cam writer, converter model, machine profile.
 - Section adapter, Turn Finish (outside contour, Front post), reach check through LibLathe.
-- Roughing and grooving: the post writes the path of the addon's Rough and Profile operations
-  with G40 (`Passes` in `cam.py`). Tested: Rough toward the chuck, Rough Radial (facing), a
-  thread relief with the grooving tool, Profile. Drill and Part-off post the same way; looked
-  at once, no test.
+- Turn Finish takes faces: those and no others, or with none the whole outside, the front face included. The
+  geometry is `protolathe/faces.py`; what each cut does on its way in and out is in SLX.md §3. Golden
+  `finish_faces.CAM`. `FinishProgram` is version 3, a list of cuts; the post reads 1 and 2 too.
+- Everything a nosed insert cuts is posted as part geometry with G41/G42: the file reads as the sizes cut.
+  Turn Rough and Turn Face are planned in `protolathe/rough.py` (a height over Z, filled in where the insert
+  cannot follow) and stored as `CutProgram`; `PathTurnCuts.py` is what they share. LibLathe only checks them.
+- Turn Groove: from the groove's floor face, `protolathe/groove.py`, posted by the insert's chuck-side corner with
+  G40 and R 0. Rough leaves a groove with a Turn Groove alone. In a bore it is planned on the
+  mirror image. No face grooves.
+- Radius check after each tool change (`check` in `cam.py`, `_radius_check` in the post): G40 to a round DRO
+  reading, then M00. Not for threads and drills. Machine setting, on.
+- Profile and Chamfer are off the toolbar and not posted for a nosed tool. Drill and Part-off post as their path;
+  looked at once, no test.
 - Thread with no relief: Ends In Material on the Thread operation. The check lets the insert
   cut its own run-out and refuses a thread too close to a shoulder. Fixture `thread_shoulder`.
 - Bore finishing: Turn Finish has a Mode. Internal cuts the bore's contour with G42, in and out
@@ -36,34 +45,60 @@ tool, Rough, Turn Finish, Turn Thread, Post Process. Done and tested:
   makes a special thread, which still has a class. A face outside the class's major limits
   warns, names them and posts. Custom is a typed pitch and minor diameter. The header carries
   the thread, both diameters, the tip radius and the class's major and pitch diameter limits.
-  G137 is not written; G92 is the fallback, switched by `thread_cycle` in the machine profile.
+  G137 is not written; G92 is the fallback, the machine setting Thread cycle.
   Its speed page has the RPM and no feed. SLX.md §6.
 - Thread limits come from formulas, not a table: `protolathe/thread_limits.py` gives the
   limits of any Unified (ASME B1.1) or ISO metric (ISO 965-1) thread, external and internal,
   with the standards' classes, and of special ones (UNS on nine pitches; ISO by the formulas
   its tables came from).
-- Fed approach: a rapid into a cut stops one nose radius plus 1 mm (`FEED_IN` in the post) short
+- Fed approach: a rapid into a cut stops one nose radius plus 1 mm (the machine setting Fed approach) short
   and the rest is fed.
 - Post processor `prototrak`, machine definition, VNMG-in-MVJNR tool preset, 35° insert shape.
 - WNMG-in-MWLNR tool preset and the trigon insert shape, `Iso_W`. The preset is a 080408 (1/2 in
   circle, 0.8 mm nose).
-- Turning Speed and Feed page holds every speed and feed; post and simulator read it.
+- A turning tool's Tool Controller has one editor (`PathTurnControllerGui.py`), opened from the job
+  tree, the job editor or an operation's Tool tab. It shows only the fields its operations use and
+  writes on OK. The Tool tab picks a Tool Controller, shows its settings and warnings, and can copy
+  it for one operation. `PathTurnController.py` is the logic. Milling tools keep FreeCAD's editor.
+- Who applies the nose radius is a machine setting: the control (G41/G42), or FreeCAD, which writes the path of the
+  point G40 follows (`_tool_path` in `cam.py`). Stored operations and what is shown are the same either way. Golden
+  `c2_profile_tip.CAM`.
+- How far a thread pulls out is two machine settings, outside and inside. A deeper thread gets an "air run first" line
+  in the header and on the panel.
+- What is open about the control is a setting in FreeCAD's machine editor: `Machine.editable()` in
+  `protolathe/machine.py`, offered by the post's `get_property_schema`. Operations read it with
+  `PathTurnBase.control_profile`. The shipped definition holds none, so defaults come from the fork.
+- The simulator's turning profile engine and the stock guide cut threads as rings (`thread_rings` in
+  `PathTurnSimulation/dexel/motion.py`). The grid engine leaves them out: 2.8 million triangles.
+- Panels show a field only where it does something. A thread's path has the operation's Passes; its
+  Pass Offset is gone.
+- Limits from the model: the Containment arrows take a selected point, edge or face (`PathTurnSnap.py`), each the end
+  that faces it. The number is copied and does not follow the model. Turn Face and Turn Rough keep to
+  limits; Turn Finish takes faces, and its limits hold on top.
 - Panel help: `PathTurnHelp.py` holds every tooltip and the text and diagram at the bottom of each
   tab; `PathTurnHelpGui.py` shows them. Diagrams are SVG files in `Gui/Resources/Diagrams`. Turn
-  Finish has Lead-in and Lead-out fields. Turn Finish and the Speed and Feed page have their own icons.
+  Finish has Lead-in and Lead-out fields.
 - Fixes to upstream bugs met on the way: job editor Setup Sheet page, shallow ToolBit load,
-  stock a few microns off axis, surface speed refused on an inch machine.
+  stock a few microns off axis, surface speed refused on an inch machine, the toolbit outline drawn
+  white on white (Windows).
+- The post follows FreeCAD's Duplicate Commands and Duplicate Parameters. The shipped machine repeats G00 and G01 and
+  leaves out what else has not changed: X and Z, also beside G41 and G42, the feed, the compensation, a rapid to
+  where the tool is. SLX.md §9. The events are the same either way; D10 is the first such file for the lathe.
+- FreeCAD's check before posting warns of a turning tool only for settings its operations use
+  (`check_before_posting` in `PathTurnController.py`).
 
 Checks, all passing when last run, from the fork root:
 
-    .venv/bin/pytest                                              346 desk tests
-    <freecadcmd> tests/freecad/run.py                             145 FreeCAD tests
+    .venv/bin/pytest                                              464 desk tests
+    <freecadcmd> tests/freecad/run.py                             228 FreeCAD tests
     .venv/bin/python -m unittest tests.test_spindle_gui tests.test_spindle_commands \
         tests.simulation.test_seek tests.simulation.test_motion \
-        tests.test_toolbit_shape_compat tests.test_tool_library_adapter      96 upstream tests
+        tests.test_toolbit_shape_compat tests.test_tool_library_adapter      101 upstream tests
     .venv/bin/ruff check protolathe tests/protolathe tests/freecad posts Tools/make_shapes.py \
         PathTurnScripts/PathTurnSection.py PathTurnScripts/PathTurnFinish*.py \
-        PathTurnScripts/PathTurnBore.py PathTurnScripts/PathTurnHelp*.py
+        PathTurnScripts/PathTurnBore.py PathTurnScripts/PathTurnHelp*.py PathTurnScripts/PathTurnCuts.py \
+        PathTurnScripts/PathTurnFace*.py PathTurnScripts/PathTurnGroove*.py PathTurnScripts/PathTurnRough.py \
+        PathTurnScripts/PathTurnMachine*.py
 
 I never run git. What is committed in either repository is unknown to me; each reply listed the
 files its step left uncommitted.
@@ -74,9 +109,12 @@ Verified only headless or with FreeCAD's GUI run offscreen:
 
 - The Turn Finish task panel, opened by clicking. (The user has since created a job, a tool
   and a Finish operation and posted, so most of the flow works.)
+- Turn Finish's Faces tab, by clicking in the 3D view. Offscreen it works: add, remove, remove all, a face that
+  cannot be cut, and the line on the Operation tab that says what will be.
 - The machine template route in Preferences, CAM, Assets (labels read from code).
 - The simulator's animation. Only the speeds it computes were checked.
-- A Rough operation made and posted through the GUI. Its task panel is upstream's.
+- Turn Face, Turn Rough and Turn Groove, by clicking. Offscreen their panels work: the fields, Enter Recesses,
+  the groove's face page and summary, what was not reached.
 - Ends In Material, set on the panel and posted through the GUI.
 - The Thread Face page and the thread options, by clicking. Offscreen they work: the page takes
   one face and replaces it with the next, the selection filter passes outside cylinders only,
@@ -85,6 +123,8 @@ Verified only headless or with FreeCAD's GUI run offscreen:
   Mode, Smallest Bore, Run-out, the bore's classes and limits, the typed major diameter.
 - The tabs' help and the lead fields, by clicking. Offscreen they work in dark and light themes: the
   text and diagram follow Mode, Direction and the thread face, and stay last when the tool changes.
+- The Tool tab and the Tool Controller editor, by clicking. Offscreen they work, Cancel, undo and a
+  tool number in use included.
 - Create ToolBit and Add to job in the Turning Tool Library, by me. The user did both.
 
 ## For the Windows 11 install test
@@ -108,8 +148,6 @@ plan's step 1, which changes no output. Its open decisions (section 7) are the u
 
 ## Open questions for the user
 
-- The Tool Controller tab in an operation's panel edits the shared Tool Controller, as the Speed and
-  Feed tab does. The user finds that unclear and leans toward removing the tab. To be decided first.
 - Rear tool posts: wanted at all? Only for a second toolholder behind the spindle axis.
 - Should the Turning Tool Library's New library offer to fill it with the bundled tools?
 - `design.md` reappeared in this repository after it was moved to the fork as `SLX.md`. It is
@@ -120,42 +158,67 @@ plan's step 1, which changes no output. Its open decisions (section 7) are the u
   tip of 0.0105 in or less.
 - The threading insert's tip radius. The bundled tool holds a 0.05 mm placeholder, and machine
   test D4's minor diameter is for a tip of radius 0.002 in.
-- Is 1 mm the right fed approach for roughing, and should it be a setting of the operation?
+- Is 1 mm the right fed approach for roughing? It is a machine setting.
 
 ## Next development steps, in order
 
-1. The Tool Controller tab, as decided.
+Nothing in the fork is half done.
+
+A. **The move after a thread**: see the end of "Machine tests still owed".
+
+A live centre, the chuck and the toolholders wait for each other: the user wants no live centre until the chuck and
+the whole holders are modelled. With a centre in, today: turn Radius check at tool changes off, select faces in
+Turn Finish so that the front face is left alone, and use no Turn Face.
+
+0. After D3: row A changes nothing; row B or C is two machine settings (section 7 of `machine-tests/CHECKLIST.md`).
+   Then: the holder in the checks, a pass along the contour after roughing (tapers and arcs are left in steps now).
+   The user also asks for: left-hand tools, cutting away from the chuck, for Rough and Finish (the planner on the part turned end
+   for end; the tip is on the +Z side, so the radius check and the tool type differ; needs a lathe test of the
+   compensation); left-hand threads (cut from the chuck end with the spindle forward: waits for D11, and needs a
+   relief at the chuck end to start in).
+1. After D4 and D4B: threads as a helix in the simulator, with the measured end of a pass. Needs stock
+   that varies round the spindle (a radius per angle and Z over the thread; a prototype cut one in
+   0.13 s), a mesh that is not a revolved profile, and machine settings for the pause at the end of a
+   pass, the pull-out speed and the control's pass depths. The run-out check then uses the same.
 2. Sketch input. A sketch revolved in a Body already works; this is for a bare sketch.
 3. Later: setup sheet, drill and bore cycles, feeds-and-speeds provider, a Thread
    operation filled from a PartDesign Hole.
 
-Roughing and grooving files are not to be trusted at the lathe before round 3's D1 answer, nor
-internal threads before D5 and D6. Round 3 cuts nothing inside: no G42 bore and no internal thread.
-The first of each is a test cut.
+All of it rests on D1's reading: G40 sends the nose centre along the path. Owners of this control report the same
+(`turning_baseline.md`). Nothing has been cut yet. The first of each kind is a test cut.
 
 ## Machine tests still owed
 
-Round 3 (`machine-tests/CHECKLIST.md`) has not been run. It holds every open question about the
-control that the fork's current and next steps rest on:
+Results so far are in `machine-tests/results/round3/notes.md`. Left in `machine-tests/CHECKLIST.md`:
 
-- D1: does CENTER (G40) use R? Roughing and grooving files wait for it.
-- D2: the shortest segment under G41.
-- D3: a real finishing cut, measured.
+- D10: a whole part from the fork opens, with X or Z left out beside G41 (if not: Duplicate Parameters on), M00 stops, and the DRO shows X3.5 Z1.5 there.
+- D9: a program without repeated G00 and G01 words opens. Then Duplicate Commands can go off.
+- D3: the first cut. A band with G40 and a band with G41 on one part show which cuts the programmed size,
+  and a chamfer whether tapers are right. `turning_baseline.md` says what rests on it. Cut no posted file
+  before it.
 - D4: a 1-12 UNF-3A thread, as G138, that stops in material. RING or FADE where it stops: the
   user's part needs FADE (no relief, and no ring of thread depth round the part); RING means
   the control cannot make it. Whether passes at a plunge angle run past Z END
   (`thread_infeed_overruns`, assumed true). X on the last pass: whether the control cuts to XM.
-- D5: a program posted by the fork opens: a G138 with an N number, negative X, an arc with
-  rounded I and K. Its thread is one cut on a face. If it does not open, D5C is the same
-  thread as G92; `thread_cycle` in `protolathe/machine.py` then becomes "G92".
-- D6: an inside thread in air, as G138 with SI0: what the event shows, whether the passes run
-  from XM out to XB, which way the tool pulls out. The fork's internal threads assume SIDE inside, XM to XB, and
-  pulling out toward the axis. Pulling out the other way would hit the part: no fix in the post.
-- D7: the 155-line roughing program opens, and how fast.
-- D8: a file with line feeds only opens. If so, INSTALL.md's conversion step can go.
+- D4, air run first: how far a pass pulls out. The manual says 0.050 in; D6 fits 0.050 from the pass.
+  If so, a thread deeper than that (coarser than about 15 per inch) is dragged through on the way back.
+  Then the post must refuse it or find another cycle: now it only warns.
+- D4B: the same at 150 RPM: whether the end of a pass takes a time or a part of a turn.
 
-`machine-tests/posted.py` makes D5 and D7 from the fork; run it again if the fork's output
-changes. Not asked: an arc of exactly 180° (the fork never writes one).
+The G00 after a thread makes no event (D5), so the tool leaves from the major diameter at Z BEGIN, not
+from the post's clear diameter. A thread that starts behind a narrower lip could hit it: not checked.
+
+Which answers are machine settings is in `machine-tests/CHECKLIST.md`, under each test and in section 7. Once an answer
+is in, put it in the fork's profile as well: the default, its source, and `known`, which the machine editor shows. Not asked: an arc of exactly 180° (the
+fork never writes one).
+
+## Known bug, not being worked on
+
+FreeCAD crashed once (2026-12-15 20:42, macOS) while the containment box was in use: a mouse move in the 3D view reached
+an object already destroyed (`SoAction::traverse` under `SoHandleEventAction::beginTraversal`). Suspect: the box's
+draggable edges, `PathTurnContainment.py`, unchanged from upstream. Not the cause: a handle destroyed while it holds the
+mouse; Coin lets go of it, tried in pivy. Not tried: a click on a handle without a drag, and the box rebuilt or the
+panel closed during a drag. The user does not want time spent on it.
 
 ## Things learned the hard way
 
@@ -164,9 +227,15 @@ changes. Not asked: an arc of exactly 180° (the fork never writes one).
 - **FreeCAD's GUI can be driven offscreen** for checks: run the app's `MacOS/FreeCAD` binary with
   `QT_QPA_PLATFORM=offscreen`, `-u` and `-s` pointing at copies of the user's config files, and a
   script that writes its findings to a file. Widgets and commands work; anything that opens a 3D
-  view or a modal dialog hangs, so give it a timeout and kill only that process.
+  view or a modal dialog hangs, so give it a timeout and kill only that process. The script must end in
+  `.FCMacro` (a `.py` opens in the editor) and its document must be made with `hidden=True`. A task panel needs a
+  `buttonBox` before `setupUi`.
 - **Bounding boxes lie in the GUI.** `Shape.BoundBox` comes from the display mesh there and is
   lopsided by microns on round parts; headless it is exact. Use `optimalBoundingBox(False, False)`.
+- **A reach check needs its own path**, not the posted one moved off the surface: the insert must be held off the
+  wall beside the end of a cut too. Turn Finish plans its cuts twice, the second time for a nose 0.01 mm larger.
+- **Neighbouring faces on one line or circle are one segment** of `turned_profile`. Ask for `joined=False` to tell
+  them apart.
 - **LibLathe is single precision** and reads contact as a collision. Limits come from the
   operation's properties, not its bound box; the reach check holds the insert 0.01 mm off.
 - **A length or angle default must be a Quantity**, or the job editor's Setup Sheet page breaks.
@@ -203,8 +272,15 @@ changes. Not asked: an arc of exactly 180° (the fork never writes one).
   value replaced is chosen again.
 - **FreeCAD loads a post's module without registering it** in `sys.modules`. Its globals are
   reached through a method: `type(processor)._convert.__globals__`.
-- **The turning panels' selection filter passes hole-like faces only** (`TURNGate`). Turn Thread
-  has its own, `ThreadFaceGate` in `PathTurnBaseGui.py`.
+- **FreeCAD's selection filter for turning passes hole-like faces only** (`TURNGate`). Ours are in
+  `PathTurnBaseGui.py`: `SnapGate` lets anything through that can set a limit, `ThreadFaceGate` and `GrooveFaceGate`
+  their faces. Selecting from Python does not go through a filter, so a check that does it proves nothing about
+  clicking.
+- **FreeCAD gives a new operation the tool of the one before it**, suited or not, and raises
+  `PathNoTCExistsException` when the first operation has none that suits. `isToolSupported` decides; each operation names
+  the kind it needs in `tool_needed`, and `stockCheckedFactory` refuses with that. A threading tool is one with a
+  `ProfileAngle`, a turning insert one with a `Compensation`.
+- **A turning insert's TipRadius is a catalogue entry** ("04 - 0.4 mm"), a threading tool's a length.
 - **Two tool controllers in a job make FreeCAD's GUI ask which to use** when an operation is
   created: a modal dialog, which hangs an offscreen check. Give the job one.
 - **Rebuilding a sketch's geometry breaks a face link**; moving its points does not. A broken
@@ -218,8 +294,8 @@ changes. Not asked: an arc of exactly 180° (the fork never writes one).
 - **ISO 965's tables are not the formulas rounded to the nearest preferred number** (major
   tolerance at pitch 4, the g deviation at 0.75). The grade 6 tables are held as printed.
 - The fixture `thread_od` was changed on 2026-12-10 (relief three pitches wide, shoulder X1.25).
-- **LibLathe ends its rapids on the stock**: the reference point lands on the stock's face or
-  diameter, so a Tip centre nose is one radius into it. The post's fed approach covers this.
+- **LibLathe ends its rapids on the limits** it is given, with the nose touching the stock. The post's
+  fed approach keeps clear of it.
 - **LibLathe's passes run to the back of the stock** unless the operation's final depth stops
   them. Nothing knows about the chuck.
 - **Stock To Leave is approximate**: on `c2_profile` LibLathe comes 0.02 mm closer than asked.
@@ -228,8 +304,10 @@ changes. Not asked: an arc of exactly 180° (the fork never writes one).
 - **LibLathe's geometry classes are compiled.** `dir()` and `__doc__` in `freecadcmd` show their
   methods; `isInside`, `sdv` and `validateToolSweeps` are the useful ones. The run-out check
   overrides `ThreadOP._threaded_part`, a private method of the pinned 0.6.1.
-- **FreeCAD's Copy of a Tool Controller drops the addon's properties**: speed mode, surface speed,
-  feed per revolution, RPM limit and smallest bore go back to their defaults.
+- **FreeCAD's `copyTC` drops the addon's properties**. The addon wraps it, and `PathTurnController.copy`
+  does the same headless.
+- **An operation panel is one undo step**: cancelling it also takes back a Tool Controller edited or
+  copied from it, even after OK in the editor.
 - **An offscreen panel needs `ViewProvider(vobj, Command.res)` and its `panel` set**, or changes to the
   operation never reach the pages.
 - **A wrapped label's height for a width is never less than its minimum height.** Set that to 0 first.
@@ -240,6 +318,12 @@ changes. Not asked: an arc of exactly 180° (the fork never writes one).
 - **A pitch is written to four decimals**: 12 threads per inch goes out as PI0.0833.
 - **`UPDATE_GOLDEN=1` rewrites every golden file.** Copy `tests/freecad/golden` aside first and
   compare afterwards; the helper refuses text without the control's line ends.
+
+- **FreeCAD shows every saved lathe's Type as Custom Machine.** Choosing a type wipes the axes.
+- **A wrapped Qt slot must not take `*args`**: Qt then hands it the signal's value, and FreeCAD's method refuses it.
+- **Posting writes every setting's value into the machine in memory**, not to its file.
+- **FreeCAD's panel pages set `title` themselves**, over a class attribute of that name. Ours is `page_title`.
+- **Lint the files listed above only.** `ruff check --fix tests` rewrites upstream's test files.
 
 ## On this computer
 
