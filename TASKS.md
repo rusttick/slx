@@ -23,14 +23,14 @@ for diameters, faces, tapers and arcs (`turning_baseline.md`).
 | 18 | Turn Finish: exactly the faces picked, or the whole outside as now | done |
 | 20 | Header warning for outside threads deeper than the pull-out, a machine setting | done |
 | 22 | Nose radius applied by the control or by FreeCAD, a machine setting | done |
-| 24 | The default stock: a cylinder exactly round the body, which follows it until it is edited | **next** |
-| 25 | Turn Finish from the front face: start clear of the face and feed in | after 24 |
-| 21 | The move after a thread, checked against what is in front of it | after 25 |
-| 26 | Round 6: cuts for the bar and tools at hand, a groove with the parting tool | after 21 |
+| 24 | The default stock: a cylinder exactly round the body, which follows it until it is edited | done |
+| 25 | Turn Finish from the front face: start clear of the face and feed in | built; a cut will show whether the mark is gone |
+| 21 | The move after a thread: straight out beside the stock | built; the event list has to show it |
+| 26 | Round 6: cuts for the bar and tools at hand, a groove with the parting tool | written; with the user |
 | 27 | Round 6: a bore and an inside thread | waits for the user's stock sizes and tool list |
 | 19 | Live centre: keep every operation and the radius check clear of it | after the chuck and whole toolholders are modelled |
 | 14 | Left-hand tools, cutting away from the chuck | can start; needs a lathe test of G42 away from the chuck |
-| 15 | Left-hand threads | after D4 in REV and D11 |
+| 15 | Left-hand threads | after R6B in REV and D11 |
 | 23 | G40 after every pass: a machine setting, also in the Post Process dialog, off by default | done |
 
 Not built: the holder in the checks (the panels say so), grooves in a face, a last roughing pass along

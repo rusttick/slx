@@ -77,6 +77,13 @@ tool, Turn Face, Turn Rough, Turn Groove, Turn Finish, Turn Thread, Post Process
 - The simulator's default engine is the turning profile engine (`DEFAULT_ENGINE` in `PathSimGui.py`), not the first file
   listed, which on Windows is the grid: 271 ms a mesh against 3, 26 times the triangles. If it is still slow on the other
   computers: fewer sides to the solid (`maxSegments`).
+- Turn Finish feeds in along Z from in front of the stock when it starts at the front (`led_in_from_the_front` in `faces.py`), and along X when
+  a limit starts it part way. Before 2026-12-17 its rapid ended on the surface: under G40 with the nose's centre there, one radius into the
+  part. Such operations must be recomputed. `tests/freecad/test_way_in.py` checks every rapid of the posted file.
+- Default stock: a cylinder exactly round the body (`PathTurnStock.py`), put in when a lathe is chosen in the job editor, once. It follows
+  the body until it is given a size. The outer limit of Face, Rough, Finish and Part-off follows the stock the same way
+  (`followStockDiameter`). An operation made before 2026-12-17 keeps the limit it has, from the display mesh: in round 5 a fillet up to 0.88
+  ended at X0.8777, probably for that reason. Reset its Radial Max or make it again.
 - Panels show a field only where it does something. A thread's path has the operation's Passes; its
   Pass Offset is gone.
 - Limits from the model: the Containment arrows take a selected point, edge or face (`PathTurnSnap.py`), each the end
@@ -96,8 +103,8 @@ tool, Turn Face, Turn Rough, Turn Groove, Turn Finish, Turn Thread, Post Process
 
 Checks, all passing when last run, from the fork root:
 
-    .venv/bin/pytest                                              468 desk tests
-    <freecadcmd> tests/freecad/run.py                             230 FreeCAD tests
+    .venv/bin/pytest                                              472 desk tests
+    <freecadcmd> tests/freecad/run.py                             263 FreeCAD tests
     .venv/bin/python -m unittest tests.test_spindle_gui tests.test_spindle_commands \
         tests.simulation.test_seek tests.simulation.test_motion \
         tests.test_toolbit_shape_compat tests.test_tool_library_adapter      105 upstream tests
@@ -105,7 +112,7 @@ Checks, all passing when last run, from the fork root:
         PathTurnScripts/PathTurnSection.py PathTurnScripts/PathTurnFinish*.py \
         PathTurnScripts/PathTurnBore.py PathTurnScripts/PathTurnHelp*.py PathTurnScripts/PathTurnCuts.py \
         PathTurnScripts/PathTurnFace*.py PathTurnScripts/PathTurnGroove*.py PathTurnScripts/PathTurnRough.py \
-        PathTurnScripts/PathTurnMachine*.py
+        PathTurnScripts/PathTurnMachine*.py PathTurnScripts/PathTurnStock.py
 
 I never run git. What is committed in either repository is unknown to me; each reply listed the
 files its step left uncommitted.
@@ -114,6 +121,8 @@ files its step left uncommitted.
 
 Verified only headless or with FreeCAD's GUI run offscreen:
 
+- The default stock, in the job editor. Offscreen it works: choosing the machine, typing a radius, opening and closing the editor
+  without a change, refresh, undo.
 - The Turn Finish task panel, opened by clicking. (The user has since created a job, a tool
   and a Finish operation and posted, so most of the flow works.)
 - Turn Finish's Faces tab, by clicking in the 3D view. Offscreen it works: add, remove, remove all, a face that
@@ -169,18 +178,10 @@ plan's step 1, which changes no output. Its open decisions (section 7) are the u
 
 Nothing in the fork is half done.
 
-A. **Default stock** (asked for 2026-12-17): a cylinder exactly round the body, that follows the body until the user edits it,
-   then keeps the typed numbers. Replace only FreeCAD's untouched default box, so that milling jobs and a stock already set
-   stay. FreeCAD's own Create Cylinder takes half the bounding box's diagonal as the radius, 1.41 times too large on a round part,
-   and its numbers are fixed. `stockCheckedFactory` in `PathTurnBaseGui.py` runs when an operation is made, after
-   which the stock's axis is checked.
-B. **The way in of a finish that starts at the front face**: it rapids to 1 mm past the axis at the face's own Z. ARCS.CAM (round
-   5) left a small mark in the centre. If G40 sends the nose centre there the insert is in the part; the mark was smaller than that
-   predicts. Start clear of the face and feed in: right either way.
-C. **The move after a thread**: see the end of "Machine tests still owed".
-D. **Round 6**: the cuts of `machine-tests/generate.py` made again for the bar at hand (0.9 in 4140), a groove with the parting
-   tool, a part that shows whether B removed the mark. The bore and inside thread tests wait until the user comes
-   back with stock dimensions and a tool list: do not write them before.
+A. **Round 6** is with the user (`machine-tests/CHECKLIST.md`). What FreeCAD can post the user sets up and posts; the checklist names
+   the operations, on the part `machine-tests/part.py` builds and tries. Programs written by hand have `<VARIABLES>` to fill in. The
+   user can paste posted files and PT4 text back. Still owed by the user: stock dimensions and a tool list, for **a bore and an
+   inside thread**. Do not write those tests before.
 
 A live centre, the chuck and the toolholders wait for each other: the user wants no live centre until the chuck and
 the whole holders are modelled. With a centre in, today: keep Radius check at tool changes off, select faces in
@@ -190,12 +191,12 @@ Turn Finish so that the front face is left alone, and use no Turn Face.
    The user also asks for: left-hand tools, cutting away from the chuck, for Rough and Finish (the planner on the part turned end
    for end; the tip is on the +Z side, so the radius check and the tool type differ; needs a lathe test of the
    compensation); left-hand threads. Two ways. Spindle in REV, cut toward the chuck by a left-hand tool
-   upside down: the path, the checks and Ends In Material stay as they are; waits for D4 in REV. Or spindle forward, cut
+   upside down: the path, the checks and Ends In Material stay as they are; waits for R6B in REV. Or spindle forward, cut
    from the chuck end: waits for D11, and needs a relief at the chuck end to start in. The first if the control runs it.
    The operator's key sets the direction (manual 4.12), not the file, so a file for REV needs a stop that says so.
    Tapping: the TAP event is for a floating holder (manual 8.10) and no listed code makes one; waits for D14 and the
    typed TAP event.
-1. After D4 and D4B: threads as a helix in the simulator, with the measured end of a pass. Needs stock
+1. After R6B: threads as a helix in the simulator, with the measured end of a pass. Needs stock
    that varies round the spindle (a radius per angle and Z over the thread; a prototype cut one in
    0.13 s), a mesh that is not a revolved profile, and machine settings for the pause at the end of a
    pass, the pull-out speed and the control's pass depths. The run-out check then uses the same.
@@ -210,23 +211,25 @@ fades out in material (round 5). Bores, grooves, inside threads and threads deep
 
 Results so far are in `machine-tests/results/round3/notes.md`, `round4/notes.md` and `round5/notes.md`. Left in `machine-tests/CHECKLIST.md`:
 
-- In no file yet: a groove, with the parting tool (D10 in `machine-tests/posted/` has one). A bore (G42 toward the chuck) and an
-  inside thread wait for the user's stock sizes and tool list; the lathe is not set up for them.
-- D4: a 1-12 UNF-3A thread, as G138, that stops in material; for a 1.0 in bar, to be changed. Whether passes at a plunge angle run past Z END
-  (`thread_infeed_overruns`, assumed true).
-- D4, air run first: how far a pass pulls out. The manual says 0.050 in; D6 fits 0.050 from the pass.
+- R6A: one part faced, roughed, finished on picked faces and grooved with the parting tool. Is the mark in the centre of the face gone?
+- R6B, saved as PT4: is there a POSITION after the THREAD (below)?
+- R6B, air run by handwheel (TRAKing): how far a pass pulls out. The manual says 0.050 in; D6 fits 0.050 from the pass.
   If so, a thread deeper than that (coarser than about 15 per inch) is dragged through on the way back.
   Then the post must refuse it or find another cycle: now it only warns.
-- D4B: the same at 150 RPM: whether the end of a pass takes a time or a part of a turn.
-- D4 in REV, and D11, in the air: which way the control can cut a left-hand thread. If REV runs, a cut still has to show
+- R6B, cut: whether passes at a plunge angle run past Z END (`thread_infeed_overruns`, assumed true).
+- R6B in REV, and D11, in the air: which way the control can cut a left-hand thread. If REV runs, a cut still has to show
   that the passes fall in one groove.
 - D14, opened: whether G84 makes a TAP event. A TAP event typed in, run in the air and saved as PT4: whether its feed
   follows the spindle, who reverses the spindle, and its record in the file.
+- In no file: a bore (G42 toward the chuck) and an inside thread, see A above. Whether the end of a thread pass takes a time or a
+  part of a turn: cut R6B again at half the RPM and compare the fades.
 
-The G00 after a thread makes no event (D5), so the tool leaves from the major diameter at Z BEGIN, not
-from the post's clear diameter. A thread that starts behind a narrower lip could hit it: not checked.
+After a thread the tool is at the major diameter at Z BEGIN, and a G00 back to where the G00 before it went makes no event (D5). The
+post now goes straight out beside the stock instead (`_around_to_thread`), which is another place. Round 6 asks: is the event after THREAD a POSITION with the X of the last G00? If it is not there, the
+control drops every G00 after a thread, and the next move is a diagonal from the thread. Drawn by the model only
+(`tests/freecad/test_after_thread.py`).
 
-Which answers are machine settings is in `machine-tests/CHECKLIST.md`, under each test and in section 5. Once an answer
+Which answers are machine settings is in `machine-tests/CHECKLIST.md`, in section 7. Once an answer
 is in, put it in the fork's profile as well: the default, its source, and `known`, which the machine editor shows. Then
 tick the feature in the fork's README, under Status, if nothing about it is open any more. Not asked: an arc of exactly 180° (the
 fork never writes one).
@@ -241,6 +244,7 @@ panel closed during a drag. The user does not want time spent on it.
 
 ## Things learned the hard way
 
+- **Importing `tests/fixtures/make_parts.py` rebuilds every fixture.** Set `PARTS=none` in the environment first, as `part.py` does.
 - **Restart FreeCAD after the fork changes.** It reloads the post file on every post but keeps
   imported modules, and a half-updated addon fails oddly.
 - **FreeCAD's GUI can be driven offscreen** for checks: run the app's `MacOS/FreeCAD` binary with
@@ -249,8 +253,9 @@ panel closed during a drag. The user does not want time spent on it.
   view or a modal dialog hangs, so give it a timeout and kill only that process. The script must end in
   `.FCMacro` (a `.py` opens in the editor) and its document must be made with `hidden=True`. A task panel needs a
   `buttonBox` before `setupUi`.
+- **A shape's BoundBox can be 1.5 mm too wide headless as well**, on spline faces (`c2_profile`, `cone_dressups`).
 - **Bounding boxes lie in the GUI.** `Shape.BoundBox` comes from the display mesh there and is
-  lopsided by microns on round parts; headless it is exact. Use `optimalBoundingBox(False, False)`.
+  lopsided by microns on round parts; headless it is exact on cylinders. Use `optimalBoundingBox(False, False)`.
 - **A reach check needs its own path**, not the posted one moved off the surface: the insert must be held off the
   wall beside the end of a cut too. Turn Finish plans its cuts twice, the second time for a nose 0.01 mm larger.
 - **Neighbouring faces on one line or circle are one segment** of `turned_profile`. Ask for `joined=False` to tell
@@ -277,7 +282,7 @@ panel closed during a drag. The user does not want time spent on it.
   it as contact, with 0.03 mm it passes; `SHOULDER_ROOM` adds 0.1 mm.
 - **The middle of a relief is not always safe**: on `thread_od` the insert's flank would touch
   the shoulder behind the relief if the deepest passes overrun Z END as assumed, so the face
-  gives Z-1.2074, not the middle at Z-1.2213. With a plunge angle of 0, or once D4 shows no
+  gives Z-1.2074, not the middle at Z-1.2213. With a plunge angle of 0, or once R6B shows no
   overrun (`thread_infeed_overruns`), it is the middle. A final depth typed by hand has no such
   check. The numbers were for a thread cut to the basic minor diameter; with a class and a
   0.4 mm tip the end is Z-1.1991.

@@ -4,10 +4,11 @@
     python3 machine-tests/generate.py
 
 Writes (do not edit by hand):
-    machine-tests/usb/*.CAM    copy to the USB stick folder lathe-tests
+    machine-tests/usb/*.CAM    programs with <VARIABLES> for the operator to fill in
     machine-tests/CHECKLIST.md the printable run sheet, with the reply template
 
-Programs already run are in machine-tests/results/roundN/.
+What FreeCAD can post is not written here: the checklist says which operations to set up, on the part that
+part.py builds and tries. Programs already run are in machine-tests/results/roundN/.
 Standard library only. Inch, 4 decimals, CR LF, X = diameter, Z0 = part face.
 """
 
@@ -20,13 +21,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 USB = HERE / "usb"
 FORK_SETTINGS = HERE.parent.parent / "TurningAddon" / "protolathe" / "machine.py"
-USB_FOLDER = "lathe-tests"
 ROUND = 6
-
-
-def f(v: float) -> str:
-    text = f"{v:.4f}"
-    return "0.0000" if text == "-0.0000" else text
 
 
 # ----------------------------------------------------------------------------- converter model
@@ -59,58 +54,66 @@ def events(program: str) -> list[tuple[int, str]]:
     return out
 
 
-# ----------------------------------------------------------------------------- programs
+# ----------------------------------------------------------------------------- programs to fill in
 
-D4_MINOR = 0.9437 - 0.0722 + 2 * 0.002  # 1-12 UNF-3A: mid pitch diameter, a sharp V under it, a tip of R0.002
+D11 = """\
+(D11 - THREAD AWAY FROM THE CHUCK, AIR RUN, NO PART)
+G98 G40
+G20
+T<TOOL> M06
+G97 S300 M03
+G00 X<CLEAR> Z-0.5000
+G138 XB+<MAJOR>A ZB-0.5000A XM+<MINOR>A XE+<MAJOR>A ZE+0.2500A PI<PITCH> NP04 SP00 A29.500 SI1 ST01 S0300 T<TOOL2>
+G00 X1.5000 Z0.2500
+M30
+%"""
 
+# G83's layout (manual 12.12.2) with the feed of a 0.05 pitch at 300 RPM. The PITCH the event shows says how F
+# was read: 0.05 as a feed, 15 as the pitch.
+D14 = """\
+(D14 - G84, OPEN ONLY, DO NOT RUN)
+G98 G40
+G20
+T<TOOL> M06
+G97 S300 M03
+G00 X0.0000 Z0.3000
+G84 Z-0.5000 R0.3000 F15.0
+G80
+G00 X0.0000 Z1.0000
+M30
+%"""
 
-def d4(name: str = "D4", rpm: int = 300) -> str:
-    """A 1-12 UNF-3A thread on a 1.0000 diameter that stops in solid material.
-
-    A G138, as the TurningAddon fork posts a thread: the block the lathe accepted as C4 (no N
-    numbers) with the minor diameter after Z BEGIN. The minor is for an insert with a tip of
-    radius 0.002. D4B is the same at half the speed.
-    """
-    return "\n".join([
-        f"({name} - THREAD ENDING IN MATERIAL, REAL CUT)", "G98 G40", "G20", "T12 M06", f"G97 S{rpm} M03",
-        "G00 X1.2362 Z0.2500",
-        f"G138 XB+1.0000A ZB+0.2500A XM+{f(D4_MINOR)}A XE+1.0000A ZE-0.5000A PI0.0833 NP08 SP01 A29.500 SI1 ST01 "
-        f"S{rpm:04d} T12",
-        "G00 X1.2362 Z0.2500",
-        "M30", "%"])
-
-
-def d11() -> str:
-    """D4's thread cut from the chuck end toward the tailstock, in air: a left-hand thread with the spindle forward."""
-    return "\n".join([
-        "(D11 - THREAD AWAY FROM THE CHUCK, AIR RUN, NO PART)", "G98 G40", "G20", "T12 M06", "G97 S300 M03",
-        "G00 X1.2362 Z-0.5000",
-        f"G138 XB+1.0000A ZB-0.5000A XM+{f(D4_MINOR)}A XE+1.0000A ZE+0.2500A PI0.0833 NP04 SP00 A29.500 SI1 ST01 "
-        "S0300 T12",
-        "G00 X1.2362 Z0.2500",
-        "M30", "%"])
-
-
-def d14() -> str:
-    """G84, which the manual does not list: does the converter make a TAP event of it?
-
-    G83's layout (manual 12.12.2), with the feed of a 0.05 pitch at 300 RPM. The PITCH the event shows
-    says how F was read: 0.05 as a feed, 15 as the pitch.
-    """
-    return "\n".join([
-        "(D14 - G84, OPEN ONLY, DO NOT RUN)", "G98 G40", "G20", "T12 M06", "G97 S300 M03",
-        "G00 X0.0000 Z0.3000",
-        "G84 Z-0.5000 R0.3000 F15.0",
-        "G80",
-        "G00 X0.0000 Z1.0000",
-        "M30", "%"])
+# name: (what it is, what goes there, as used in round 5)
+VARIABLES = {
+    "TOOL": ("the threading tool's number", "3"),
+    "TOOL2": ("the same number, two digits", "03"),
+    "PITCH": ("1 / threads per inch, 4 decimals. Any pitch will do in the air", "0.0500"),
+    "MAJOR": ("any diameter, 4 decimals", "0.7500"),
+    "MINOR": ("MAJOR less about 0.07", "0.6800"),
+    "CLEAR": ("MAJOR plus 0.25", "1.0000"),
+}
 
 
-D4, D4B, D11, D14 = d4(), d4("D4B", 150), d11(), d14()
-D4_PASSES = [1.0 - (1.0 - D4_MINOR) * math.sqrt(n / 8) for n in range(1, 9)]
-D4_DEPTH = (1.0 - D4_MINOR) / 2
-D4_MARK = 0.5 + (D4_DEPTH + 0.002) * math.tan(math.radians(30))  # Z END and the insert's flank
-D4_MARK_OVERRUN = D4_MARK + D4_DEPTH * math.tan(math.radians(29.5))
+def filled(program: str) -> str:
+    for name, (_, example) in VARIABLES.items():
+        program = program.replace(f"<{name}>", example)
+    if "<" in program:
+        raise SystemExit(f"a variable has no example in {program.splitlines()[0]}")
+    return program
+
+
+# ----------------------------------------------------------------------------- the thread of R6B
+
+FACE, THREAD_END = 0.742, 0.6  # the part of part.py
+MINORS = {10: 0.5986, 12: 0.6243}  # what the addon posts for 3/4 in 2A and a tip of radius 0.0025: part.py prints it
+
+
+def thread_row(tpi: int) -> str:
+    minor = MINORS[tpi]
+    depth = (FACE - minor) / 2
+    mark = THREAD_END + (depth + 0.002) * math.tan(math.radians(30))  # Z END and the insert's flank
+    overrun = mark + depth * math.tan(math.radians(29.5))
+    return f"| {tpi} | {minor:.4f} | {depth:.3f} | {minor + 0.1:.3f} | {mark:.3f} | {overrun:.3f} |"
 
 
 # The fork's machine settings that an answer goes into, as FreeCAD's machine editor labels them.
@@ -120,152 +123,144 @@ PULL_OUT, PAST_END = SETTINGS = ("Outside threads: pull-out (in)", "Thread passe
 # ----------------------------------------------------------------------------- checklist
 
 CHECKLIST = f"""\
-# Machine round {ROUND} checklist (print this)
+# Machine round {ROUND} (print this)
 
-Generated by `generate.py`. Copy `machine-tests/usb/*.CAM` into the USB folder `{USB_FOLDER}`.
-Control in INCH mode. Open each file with Open As CAM. Fill in the reply template at the end.
+Generated by `generate.py`. One part in 4140, 0.9 in bar, 2 in out of the chuck. You post two files from FreeCAD (R6A and
+R6B) and fill in two small ones (D11 and D14). Control in INCH mode, files opened with Open As CAM.
 
-**Not ready to print.** D4 and D4B are still for a 1.0 in bar; the cuts are to be made again for the stock and the tools at
-hand, with a groove by the parting tool added. The air runs (1, 2, 3) and the tapping section need no stock and are ready.
+**Most important: section 3 (open R6B, save it as PT4, air run it), then section 5 (cut R6A).** The rest can wait for another day.
 
-- D11, D4 in REV and the TAP event run in the air. D14 is only opened. D4 and D4B cut metal, after an air run.
-- **Into a setting** under a test says which answers go straight into the addon, and where. Section 5 says how.
-  Every other answer needs a change to the addon first.
+## 1. At the bench, before FreeCAD
 
-## 1. D4: a deep thread that stops in solid material (no relief)
+| Measure | Where it goes |
+|---|---|
+| Parting blade: width of its cutting edge, and how deep it can cut (0.1 is needed) | the grooving ToolBit's **Width** |
+| Threading insert: the threads per inch it is for | **Thread Pitch**: 10, or 12 if it does not do 10 |
 
-```
-{D4}
-```
+The blade's number in the tool table gets **R 0**. Touch off its corner **nearest the chuck** in Z.
 
-Expected {len(events(D4))} events: POSITION, THREAD. A 1-12 UNF-3A thread from Z0.25 to Z-0.5 on a
-1.0000 diameter, 8 passes and a spring pass at 300 RPM. The questions: whether the tool clears a thread deeper than
-0.050 on its way back, and where the passes end. A 3/4-20 was cut to size and faded out (round 5).
+## 2. In FreeCAD
 
-**Air run it first, with no part in the chuck.** This thread is {D4_DEPTH:.3f} deep and the manual has the tool
-pull out only 0.050. On the last pass read X on the DRO while the tool goes back along Z:
+Restart it first: the addon has changed. Open `machine-tests/round6_part.FCStd` and save it under another name. The part is
+1.4 long: a chamfer, 0.742 to thread, a shoulder at Z-0.900, then 0.850 with a groove 0.250 wide and 0.100 deep.
 
-- above 1.0000: it clears the thread. Go on and cut.
-- about {D4_MINOR + 0.1:.3f}: it would drag back through the thread. Do not cut D4 or D4B; report the X.
+**Job** on the Body. Machine: TRAK TRL 1630SX. The stock should turn into a cylinder by itself. **Say if it does not.** Then set
+Radius **0.45 in** and Height **1.42 in**: 0.02 to face off.
 
-Setup:
+**Tools:** your T2, a Grooving bit with the blade's real Width, and the threading bit of round 5.
 
-1. A bar turned to 1.0000 diameter for at least 0.8 from its end, Z 0 on the end. Turn it by hand. For
-   another diameter set X BEGIN and X END in the THREAD event to it, and change X MINOR by the same amount
-   as X BEGIN.
-2. T12: the threading tool, set up in the tool table. If its insert does not cut 12 threads per
-   inch, change PITCH in the THREAD event; note the pitch used.
-   X MINOR {f(D4_MINOR)} suits an insert with a tip of radius 0.002. For a blunter one add twice
-   its tip radius, less 0.004, to X MINOR in the event; note the value used.
+**Operations, in this order.** Change only what is listed.
 
-Run it, watching the DRO and the end of each pass. Then look at the end of the thread:
+| Operation | Tool | Set |
+|---|---|---|
+| Turn Face | T2 | nothing |
+| Turn Rough | T2 | nothing |
+| Turn Finish | T2 | Faces: the front face, the chamfer, the 0.742, the shoulder, and the 0.850 on both sides of the groove. Not the groove, not the back |
+| Turn Groove | blade | Face: the bottom of the groove |
+| Turn Thread | threading | Face: the 0.742. Thread Size 3/4, Thread Pitch 10 (or 12), class 2A. Spring Passes 1. **Ends In Material on.** Containment, Axial Min **-0.6 in** |
 
-1. X on the DRO during every pass, in order. Only the first and the last if it goes too fast to
-   write down. Expected: {" ".join(f"{x:.3f}" for x in D4_PASSES)}.
-2. At the end of a pass, does the tool pull out at once, or sit there for a moment first?
-3. Over how much of a turn does the groove fade out (1/4, 1/2, 1, more)?
-4. Measure from the end of the bar to the farthest tool mark. About {D4_MARK:.3f} means every pass
-   stopped at Z END; about {D4_MARK_OVERRUN:.3f} means the deepest passes ran past it.
+Speeds used when this was tried: T2 1000 RPM and 0.005 in/rev, blade 400 RPM and 0.002 in/rev, thread 300 RPM. Use your own
+if you know better. Recompute Turn Rough after adding Turn Groove.
 
-Then D4B: the same thread at 150 RPM instead of 300, on another bar turned to the same diameter
-at least 0.6 long. Look at points 2 to 4 again. If the fade covers about half as much of a turn as
-it did, the tool takes the same time to pull out at any speed, and other speeds can be predicted.
-If it covers the same part of a turn, it follows the spindle.
+**Post twice:** once with Turn Thread switched off (Active: no), as **R6A**; once with only Turn Thread on, as **R6B**.
 
-**Into a setting:**
+Copy the number after `CUT TO X` from R6B's header: that is **M**.
 
-- X of the air run: **{PULL_OUT}**: take X MINOR from it and halve the rest, rounded down. With X MINOR
-  {f(D4_MINOR)}, {D4_MINOR + 0.1:.4f} gives 0.0500, which is what it is now, and 1.1000 gives {math.floor((1.1 - D4_MINOR) / 2 * 1e4) / 1e4:.4f}. A deeper
-  thread is then marked "air run this thread first" in its file. If the tool drags, that mark is all the addon
-  does: cut no thread that has it.
-- Last mark at about {D4_MARK:.3f}: **{PAST_END}**: off. At {D4_MARK_OVERRUN:.3f}, or between: leave it on.
+| Threads per inch | M with a tip of 0.0025 | Depth | Pull-out as the manual has it: X | Last mark, passes stop at Z END | Last mark, passes run past it |
+|---|---|---|---|---|---|
+{thread_row(10)}
+{thread_row(12)}
 
-No setting: a last pass that does not reach X MINOR, the pause at the end of a pass, the depth of each pass, and
-all of D4B.
+## 3. R6B, the deep thread: open, save, air run
 
-## 2. D4 in REV: the same thread with the spindle in reverse (air run, no part)
+**Home** (REF POSN) well outside the bar in X and in front of it in Z: the tool goes there in a straight line.
 
-For left-hand threads, which the fork cannot make yet. In reverse, a thread cut toward the chuck is left-handed. Do it
-right after D4's air run: the same file and tool, **no part in the chuck**, Z 0 at least 1.5 in clear of the jaws,
-tailstock well back, feed override low.
+1. Open R6B. Expected 4 events: POSITION, POSITION, **THREAD, POSITION**. Is the last one there, with the X of the last G00
+   in the file (1.1362)?
+2. **Save it as PT4** and send the text. It is short, and it answers question 1 better than the screen does.
+3. **No part in the chuck**, Z 0 at least 2 in clear of the jaws. Run it with **TRAKing**: you turn the handwheel and the
+   tool creeps through every move except the threading pass itself. On the **last** pass, while the tool goes back toward the
+   tailstock, stop turning and read X. (Without TRAKing: feed override down to 10%, which slows rapids too, and press STOP
+   during the way back.)
+   - **0.742 or more:** it clears the thread. Cut it in section 5.
+   - **Less**, for instance M + 0.100: it would drag back through the thread. **Do not cut R6B.** Send the X.
+   Read X early on the way back as well as near the end, if you can: does it change on the way?
 
-1. Start D4 again. When the control asks for the tool, press **REV** instead of FWD, then GO.
-2. Does it run, or stop with a message? Does the carriage move toward the chuck during a pass? If it goes the other
-   way, press STOP and report that.
-3. Read the DRO at the end of the last pass. Expected, as in FWD: X{f(D4_MINOR)} Z-0.5000.
+## 4. More air runs, no part, Z 0 at least 2 in clear of the jaws
 
-Press FWD again for the next program. Do not cut with the spindle in REV: it needs a left-hand tool, upside down.
+**R6B in REV.** For left-hand threads. Start R6B again and press **REV** instead of FWD when it asks for the tool. Does it run, or
+stop with a message? Does the carriage go toward the chuck during a pass? If not, press STOP. Back to FWD afterwards. Never
+cut this way: it needs a left-hand tool upside down.
 
-No setting: left-hand threads have to be built first, whatever the answer.
-
-## 3. D11: a thread cut away from the chuck (air run, no part)
+**D11**, a thread cut away from the chuck, the other way to a left-hand thread. Fill in the variables first; no `<` may be left.
 
 ```
 {D11}
 ```
 
-The other way to a left-hand thread. With the spindle forward, a thread cut from the chuck
-end toward the tailstock is left-handed. Expected {len(events(D11))} events. Z 0 at least 1.5 in clear of the jaws, no part, spindle
-FWD, feed override low. Does it open with Z BEGIN -0.5 and Z END 0.25? While it cuts, does the carriage move
-away from the chuck? At the end of a pass, does X get larger before the tool goes back?
+| Variable | What | In round 5 |
+|---|---|---|
+{chr(10).join(f"| `<{name}>` | {what} | {example} |" for name, (what, example) in VARIABLES.items())}
 
-No setting: left-hand threads have to be built first, whatever the answer.
+Expected {len(events(filled(D11)))} events. Does it open with Z BEGIN -0.5 and Z END 0.25? Does the carriage move away from the chuck while it
+cuts? At the end of a pass, does X get larger before the tool goes back?
 
-## 4. Tapping (one file to open, one event typed in and run in the air)
-
-The fork cannot tap yet. Do not put a tap in: the manual wants a floating tap holder for this event (8.10).
-
-**D14: open it, do not run it.**
+**D14: open it, do not run it.** Only `<TOOL>` to fill in. Is one of its events a TAP? If so, its Z RAPID, Z END, PITCH and RPM.
 
 ```
 {D14}
 ```
 
-How many events, and is one of them a TAP? If so, note its Z RAPID, Z END, PITCH and RPM.
+**A TAP event, typed in.** No tap in the tool post. An X limit must allow X0.
 
-**The TAP event, typed in.** No part, no tap, Z 0 at least 1.5 in clear of the jaws. An X limit must allow X0.
+1. New program, one TAP event: Z RAPID 0.3, Z END -0.5, PITCH 0.02, RPM 300. Does it ask for anything else, such as the hand?
+2. Save it as PT4 and send the text.
+3. Run it in FWD. Halfway to Z-0.5 turn the spindle override down to 50%. Does Z slow down too?
+4. At Z-0.5 does the spindle reverse by itself, stop, or keep turning? Does Z go back at feed or at rapid?
 
-1. New program with one TAP event: Z RAPID 0.3, Z END -0.5, PITCH 0.02, RPM 300, TOOL # 12. Does it ask for anything
-   else, such as right or left hand?
-2. Save it as PT4 and send the file's text: it is short.
-3. Run it with the spindle in FWD. About halfway to Z-0.5 turn the spindle override down to 50%. Does Z slow down too?
-   If not, the feed does not follow the spindle.
-4. At Z-0.5, does the spindle reverse by itself, stop, or keep turning forward? Does Z go back at the same feed, or at
-   rapid? If it waits, note the message.
+## 5. Cut: R6A, then R6B without taking the part out
 
-No setting: tapping has to be built first.
+Bar 2 in out of the chuck. Z ABS 0 is **0.02 inside the end of the bar**. An X limit must allow X-0.15. LOOK at R6A, then run it
+with a low feed override at first. The groove's last pass takes 0.004 sideways along the floor: stop if your blade does not like it.
 
-## 5. After the visit: putting answers into the addon
+Measure before it leaves the chuck:
 
-1. FreeCAD: Preferences, CAM, **Assets**. Select the TRAK TRL 1630SX and edit it.
-2. The settings are on the **Postprocessor** tab. Change only what a test above names. A changed setting is marked and
-   has a Reset.
-3. Save. Open the job, **recompute** it, and post again: a file posted before does not change.
-4. Read the new file's header.
+- the 0.742 and the 0.850, on both sides of the groove
+- the groove: bottom 0.650, width 0.250, front wall at Z-1.050
+- **the centre of the front face:** flat, a mark or a pip? T2 now comes in another way than in round 5.
 
-| Test | Answer | Setting | Value |
-|---|---|---|---|
-| D4 air run | X on the way back | {PULL_OUT} | (X - X MINOR) / 2 |
-| D4 | last mark about {D4_MARK:.3f} | {PAST_END} | off |
+Then R6B, only if it cleared in section 3:
 
-## Reply template
+- the thread on the comparator, as last time
+- from the front face to the **last tool mark**: which of the two in the table?
+- any scratch along the crests, from the way back?
+
+## 6. Reply
 
 ```
-D11: opens=_ Z_BEGIN=______ Z_END=______ cuts_away_from_chuck=_ pulls_out_to_larger_X=_ message=____________
-D4 air run: last pass goes back at X=______
-D4 in REV: runs=_ toward_chuck=_ end of last pass: X______ Z______ message=____________
-D4: pitch=______ X_MINOR=______ X=_____ _____ _____ _____ _____ _____ _____ _____ spring=_____
-    pulls_out_at_once=_  fades over ____ turn  last_mark=______
-D4B (150 RPM): pulls_out_at_once=_  fades over ____ turn  last_mark=______
+bench: blade width=______ depth=______  threading insert TPI=______
+stock turned into a cylinder by itself=_   anything in FreeCAD that was refused or odd: ________________
+R6B: events=__ last event=POSITION/THREAD at X______   M=______   (+ the PT4 text)
+R6B air: X on the way back=______ near the end of it=______   in REV: runs=_ toward_chuck=_ message=________
+D11: opens=_ Z_BEGIN=______ Z_END=______ away_from_chuck=_ pulls_out_to_larger_X=_ message=________
 D14: opens=_ events=__ TAP=_ Z_RAPID=______ Z_END=______ PITCH=______ RPM=____
-TAP typed in: asks_more=____________ Z_slows_with_spindle=_ at_Z_END spindle=REVERSES/STOPS/KEEPS ON
-     Z_back=FEED/RAPID message=____________   (and the PT4 file's text)
+TAP typed in: asks_more=________ Z_slows=_ at_Z_END=REVERSES/STOPS/KEEPS ON Z_back=FEED/RAPID   (+ the PT4 text)
+R6A cut: 0.742=______ 0.850 front=______ behind=______ groove bottom=______ width=______ wall Z=______
+         centre of the face=FLAT/MARK/PIP
+R6B cut: thread in class=_ last mark=______ scratched crests=_
 ```
+
+Paste R6A and R6B as posted too.
+
+## 7. Answers that go straight into the addon
+
+FreeCAD: Preferences, CAM, **Assets**, the TRAK TRL 1630SX, **Postprocessor** tab. Save, recompute the job, post again.
+
+| Answer | Setting | Value |
+|---|---|---|
+| X on the way back | {PULL_OUT} | (X - M) / 2, rounded down |
+| last mark: passes stop at Z END | {PAST_END} | off |
 """
-
-
-def write(path: Path, text: str) -> None:
-    path.write_bytes((text.replace("\n", "\r\n") + "\r\n").encode("ascii"))
 
 
 def main() -> None:
@@ -277,8 +272,9 @@ def main() -> None:
     USB.mkdir(exist_ok=True)
     for old in USB.iterdir():
         old.unlink()
-    for name, text in (("D4", D4), ("D4B", D4B), ("D11", D11), ("D14", D14)):
-        write(USB / f"{name}.CAM", text)
+    for name, text in (("D11", D11), ("D14", D14)):
+        filled(text)
+        (USB / f"{name}.CAM").write_bytes((text.replace("\n", "\r\n") + "\r\n").encode("ascii"))
     (HERE / "CHECKLIST.md").write_text(CHECKLIST)
     print("wrote", ", ".join(sorted(p.name for p in USB.iterdir())), "and CHECKLIST.md")
 

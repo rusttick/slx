@@ -55,7 +55,7 @@ G40 and G41 cannot both read true here: C1 measured them R apart.
 | G74, G75 cut grooves | Fanuc, Haas | **differs:** not in a `.CAM` file | manual | |
 | G92 threads, one X a pass | Fanuc, SWI | not known | | only if G138 fails |
 | G76 threads in one block | Fanuc, Haas | **differs:** G138 is SWI's own. It cut a 3/4-20 2A to size; with no relief the thread fades out | metal, round 5 | |
-| The tool clears the thread on its way back | common | not known for a thread deeper than 0.050 | air, D6 | D4, air run |
+| The tool clears the thread on its way back | common | not known for a thread deeper than 0.050 | air, D6 | R6B, air run |
 
 ## Operations
 
@@ -69,7 +69,7 @@ fork.
 | Radius check (off): G40 sends the nose centre to the point | D1, in the air. **In doubt:** the DRO at an M00 never showed what was expected (round 4) | nothing planned |
 | Anything in a bore | G42 toward the chuck, the mirror image of G41 | a bored part |
 | Groove: the corner with G40 and R 0 | nothing | a first groove, with the parting tool |
-| Finish from the front face: the rapid that ends past the axis at the face's Z is clear of the part | it is not if G40 sends the nose centre there. ARCS.CAM left a small mark (round 5) | a part cut with another way in |
+| A rapid that ends on the start of a G41 cut | nothing: the fork keeps it clear of the part whether the nose's centre goes there or the nose beside the cut. ARCS.CAM's was not, and left a small mark (round 5) | the same part cut again |
 
 Owners of this control on Autodesk's forum describe the same as D1: "When I remove the radius of the tools, setting
 them to zero, it machines on size", with the events at tool centre, and "it tries to add compensation all the
