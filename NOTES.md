@@ -178,8 +178,12 @@ Turn Finish so that the front face is left alone, and use no Turn Face.
    safe. Then: the holder in the checks, a pass along the contour after roughing (tapers and arcs are left in steps now).
    The user also asks for: left-hand tools, cutting away from the chuck, for Rough and Finish (the planner on the part turned end
    for end; the tip is on the +Z side, so the radius check and the tool type differ; needs a lathe test of the
-   compensation); left-hand threads (cut from the chuck end with the spindle forward: waits for D11, and needs a
-   relief at the chuck end to start in).
+   compensation); left-hand threads. Two ways. Spindle in REV, cut toward the chuck by a left-hand tool
+   upside down: the path, the checks and Ends In Material stay as they are; waits for D4 in REV. Or spindle forward, cut
+   from the chuck end: waits for D11, and needs a relief at the chuck end to start in. The first if the control runs it.
+   The operator's key sets the direction (manual 4.12), not the file, so a file for REV needs a stop that says so.
+   Tapping: the TAP event is for a floating holder (manual 8.10) and no listed code makes one; waits for D14 and the
+   typed TAP event.
 1. After D4 and D4B: threads as a helix in the simulator, with the measured end of a pass. Needs stock
    that varies round the spindle (a radius per angle and Z over the thread; a prototype cut one in
    0.13 s), a mesh that is not a revolved profile, and machine settings for the pause at the end of a
@@ -206,11 +210,15 @@ Results so far are in `machine-tests/results/round3/notes.md` and `round4/notes.
   If so, a thread deeper than that (coarser than about 15 per inch) is dragged through on the way back.
   Then the post must refuse it or find another cycle: now it only warns.
 - D4B: the same at 150 RPM: whether the end of a pass takes a time or a part of a turn.
+- D4 in REV, and D11, in the air: which way the control can cut a left-hand thread. If REV runs, a cut still has to show
+  that the passes fall in one groove.
+- D14, opened: whether G84 makes a TAP event. A TAP event typed in, run in the air and saved as PT4: whether its feed
+  follows the spindle, who reverses the spindle, and its record in the file.
 
 The G00 after a thread makes no event (D5), so the tool leaves from the major diameter at Z BEGIN, not
 from the post's clear diameter. A thread that starts behind a narrower lip could hit it: not checked.
 
-Which answers are machine settings is in `machine-tests/CHECKLIST.md`, under each test and in section 5. Once an answer
+Which answers are machine settings is in `machine-tests/CHECKLIST.md`, under each test and in section 7. Once an answer
 is in, put it in the fork's profile as well: the default, its source, and `known`, which the machine editor shows. Not asked: an arc of exactly 180° (the
 fork never writes one).
 

@@ -26,7 +26,7 @@ for diameters, faces and tapers (`turning_baseline.md`).
 | 21 | The move after a thread, checked against what is in front of it | **next** |
 | 19 | Live centre: keep every operation and the radius check clear of it | after the chuck and whole toolholders are modelled |
 | 14 | Left-hand tools, cutting away from the chuck | can start; needs a lathe test of G42 away from the chuck |
-| 15 | Left-hand threads | after D11 |
+| 15 | Left-hand threads | after D4 in REV and D11 |
 | 23 | G40 after every pass: a machine setting, also in the Post Process dialog, on by default | built; D12 says whether off is safe |
 
 Not built: the holder in the checks (the panels say so), grooves in a face, a last roughing pass along

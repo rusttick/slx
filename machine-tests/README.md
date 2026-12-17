@@ -33,6 +33,9 @@ Results: `results/round4/`. They answer D3 and D9, and most of D10.
 2. **D13:** a part from the fork with arcs, faced, roughed and finished with T2.
 3. **D4, D4B:** a 1-12 thread that stops in solid material. Air run first: does the tool clear the thread on its way back?
    Then: a ring or a groove that fades out, X on every pass, and whether passes at a plunge angle run past Z END.
-4. **D11:** a thread cut away from the chuck, in the air: can the control cut left-hand threads?
+4. **Left-hand threads**, in the air: D4 again with the spindle in REV, and **D11**, a thread cut away from the chuck.
+   Which of the two can the control run?
+5. **Tapping:** **D14**, opened only: does G84 make a TAP event? Then a TAP event typed in and run in the air: does the
+   feed follow the spindle, who reverses it, and what does the event look like in a `.PT4` file?
 
 Not in a file yet: a groove (D10 in `posted/` has one, with a thread that waits for D4), and a bore.
