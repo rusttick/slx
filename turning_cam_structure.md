@@ -13,8 +13,8 @@ sources, listed at the end. "Ours" is the plan for the TurningAddon fork.
 | Recesses while roughing | A choice the programmer makes | **Different:** always, with limits |
 | Checking the radius | Graphics and a first article. No per-tool check found | **Ours alone** |
 
-The structure is not a reinvention: it is the one the ISO standard and the CAM systems use. The two
-real departures are roughing with compensation and the radius check. Both come from this control.
+The structure is not a reinvention: it is the one the ISO standard and the CAM systems use. The one
+real departure is roughing with compensation. It comes from this control.
 
 ## 1. Operations
 
@@ -79,12 +79,12 @@ it makes program problems easier to detect and resolve" [5, p. 67].
 | Fanuc, tip number 0 | the centre of the nose [4, §6.3.4] |
 | ProtoTRAK SLX, R = 0 | the tip, since it is the same point |
 
-**The manual does not say this.** It comes from the DRO in an air run, machine test D1; no metal
-has been cut to prove it. The manual offers tool centre only "for special circumstances where you wish to ignore the effects of tool
+**The manual does not say this.** It comes from the DRO in an air run, machine test D1. Metal agrees: G41 cuts
+to size (round 4), and G40 runs one R deeper than G41 (round 2). The manual offers tool centre only "for special circumstances where you wish to ignore the effects of tool
 geometry and radius" [7, §5.5]. Its sample program faces toward X0 with the offset set to **Right**, which is
 G42 [7, §13 step 4].
 
-If that holds, G41/G42 on straight cuts gives here what G40 gives on other lathes: the number in the file is the size cut,
+G41/G42 on straight cuts gives here what G40 gives on other lathes: the number in the file is the size cut,
 whatever R is.
 
 ## 4. Roughing
@@ -105,6 +105,12 @@ centre. The departure is deliberate, and FeatureCAM shows that it is not unheard
 
 - **Approach and departure are at least R long, with the tool clear of the part** [5, p. 70]. The start of a pass
   is not protected from a wrong R.
+- **Compensation is cancelled (G40) before the tool goes back.** Haas asks for a departure move after *each*
+  compensated path, as long as the nose radius or longer and off the part [5, p. 70]. Fanuc and Haas both say a program must end
+  with it cancelled, or the tool stops one R from where it was sent [4, §6.4.2; 5, p. 64]. The geometry behind it: left and
+  right go by the direction of travel. The side that keeps the nose off the part on the cut puts it R *closer* on the
+  way back and on the way in to the next pass. On the ProtoTRAK a rapid becomes a POSITION event, which has no
+  tool offset, so there may be nothing to cancel: machine test D12.
 - **No inside corner is tighter than R.** Fanuc stops with an alarm [4]. Here compensation failed on segments of
   0.0002 in (round 2).
 
@@ -156,8 +162,8 @@ What this control shows [7, §10.3, §10.6]:
   there is no gap, so nothing shows.
 - **VERIFY PART:** a solid simulation. Whether it uses R is not documented.
 
-The DRO check is therefore our own idea. It is worth keeping: it costs one GO per tool change, and it catches an
-error too small to see in TOOL PATH. TOOL PATH remains a free second check.
+The DRO check is therefore our own idea. It is off by default: operators do not expect the stop, and the readout did not
+show the expected numbers there. TOOL PATH and a first article are the checks.
 
 ## 8. What changes in the plan
 

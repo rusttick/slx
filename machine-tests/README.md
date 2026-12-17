@@ -5,9 +5,9 @@ later.
 
 - `generate.py`: makes the current round's files. Edit it and re-run; don't edit the outputs.
   It also holds a small model of the converter (which blocks become events), checked against
-  rounds 1–3.
+  rounds 1–4.
 - `posted.py`, `posted/`: programs made by the TurningAddon fork itself, for a round that needs
-  some: D10.
+  some: D10 and D13.
 - `usb/`: copy into the USB folder `lathe-tests`.
 - `CHECKLIST.md`: the printable run sheet, ending in the reply template. It says which answers go straight into the
   addon's machine settings; `generate.py` checks that the fork still calls them that.
@@ -18,16 +18,21 @@ later.
 Compensation, finishing file, shortest segment, G137, metric. Programs and results:
 `results/round2/`.
 
-## Round 3 (current)
+## Round 3 (done)
 
-Done: D1, D2, D5, D6, D7, D8. Results: `results/round3/`. Left, in run order:
+D1, D2, D5 to D8, in the air. Results: `results/round3/`.
 
-1. **D3:** one part with a band cut with G40, a band cut with G41 and a chamfer: which of the two cuts the
-   programmed size? The first metal. Every turning file rests on it.
-2. **D9:** open a file that repeats neither coordinates nor G00 and G01.
-3. **D10:** a whole part from the fork: open it, look at it, and step to the first radius check in the air.
-4. **D4:** a 1-12 thread on a 1.0000 bar that stops in solid material with no relief. Air run first:
-   does the tool clear the thread on its way back? Then: a ring or a groove that fades out, X on
-   every pass, and whether passes at a plunge angle run past Z END. D4B is the same at 150 RPM.
-5. **D11:** a thread cut away from the chuck, in the air: can the control cut left-hand threads?
-6. The Save As list.
+## Round 4 (done)
+
+The operator's own programs, the first metal: a diameter, a face and two tapers to size, M00, short blocks.
+Results: `results/round4/`. They answer D3 and D9, and most of D10.
+
+## Round 5 (current)
+
+1. **D12:** two G41 cuts with no G40 between them, in the air: do rapids need it on this control?
+2. **D13:** a part from the fork with arcs, faced, roughed and finished with T2.
+3. **D4, D4B:** a 1-12 thread that stops in solid material. Air run first: does the tool clear the thread on its way back?
+   Then: a ring or a groove that fades out, X on every pass, and whether passes at a plunge angle run past Z END.
+4. **D11:** a thread cut away from the chuck, in the air: can the control cut left-hand threads?
+
+Not in a file yet: a groove (D10 in `posted/` has one, with a thread that waits for D4), and a bore.

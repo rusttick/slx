@@ -51,8 +51,12 @@ Confirmed at the machine:
 - **G40 → CENTER, G41 → LEFT, G42 → RIGHT.** An OD cut toward the chuck, tool outside, is
   **G41**. RIGHT and LEFT each move the tool by R from the CENTER position.
 - **Under G40 the centre of the nose follows the programmed path.** The control still uses R: with
-  R 0.25 the DRO, which shows the tip, read 0.25 deeper in X and in Z than with R 0 (air run; not yet
-  proven by a cut). The events and LOOK show the programmed numbers.
+  R 0.25 the DRO, which shows the tip, read 0.25 deeper in X and in Z than with R 0 (air run). The events and
+  LOOK show the programmed numbers.
+- **G41 and G42 cut the programmed size**: a diameter, a face, 45 and 30 degree tapers (round 4, metal).
+- **A POSITION event has no tool offset** (manual 8.1; no such field in CT03AIN.PT4), so a rapid may not need G40
+  before it. D12 is to show it.
+- **M00** stops and asks for GO, showing 15 characters of the comment in its block.
 - **Shortest segment:** 0.0003 in ran under G41 round outside corners with R 0.0313. 0.0002 in fails with any
   R > 0 ("Warning 5664 … Mill to mill tool compensation failed"). Keep segments ≥ 0.0005 in.
 - **Comments:** each event's comment field shows the block's N number (`N0` without one), then
@@ -65,7 +69,8 @@ Confirmed at the machine:
 - **G138** with `XM` → custom THREAD with that X MINOR, also with an N number. SI0 → INSIDE: passes
   go from XM out to XB and the tool pulls out toward the axis.
 - **A G00 after a thread makes no event** when it goes back to where the G00 before the thread went.
-- **Repeated coordinates may be left out** of G00 and G01 blocks (AIR.CAM).
+- **Repeated coordinates may be left out** of G00 and G01 blocks, also beside G41 and G42, and so may a repeated
+  G00 or G01.
 - **Line ends:** carriage return and line feed, or a line feed alone.
 - A negative X, and an arc whose I and K are rounded, open. 155 lines (125 events) open at once.
 - **G21 switches the control to mm** (status line and DRO) and converts correctly. G20/G21
@@ -76,7 +81,6 @@ Confirmed at the machine:
 From the manual and the Autodesk post, *(untested)*:
 
 - Decimal point mandatory. 4 decimals inch, 3 mm. `%` ends the file.
-- A repeated G00 or G01 may be left out too ("all information is modal").
 - T1–T99 with M06; no T0101. Offsets, modifiers and home come from the control.
 - Feed limits: 0.1–99.9 in/min; 0.001–0.099 in/rev.
 - G83 peck drill, G85 bore, G92 simple thread (one X per pass; angle, spring and starts fixed).

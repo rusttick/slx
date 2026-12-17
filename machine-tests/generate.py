@@ -22,7 +22,7 @@ USB = HERE / "usb"
 POSTED = HERE / "posted"  # programs made by the TurningAddon fork: see posted.py
 FORK_SETTINGS = HERE.parent.parent / "TurningAddon" / "protolathe" / "machine.py"
 USB_FOLDER = "lathe-tests"
-ROUND = 3
+ROUND = 5
 
 
 def f(v: float) -> str:
@@ -62,53 +62,27 @@ def events(program: str) -> list[tuple[int, str]]:
 
 # ----------------------------------------------------------------------------- programs
 
-def d9() -> str:
-    """The moves of D1 with no repeated coordinate and no repeated G00 or G01."""
-    return "\n".join([
-        "(D9 - MODAL BLOCKS, OPEN ONLY)", "G98 G40", "G20", "T11 M06", "G97 S500 M03",
-        "G00 X1.8000 Z0.1000",
-        "X1.0000",
-        "G40 G01 X1.0000 Z-0.5000 F5.0",
-        "X1.6000",
-        "G00 X1.8000",
-        "Z0.1000",
-        "M30", "%"])
+def d12() -> str:
+    """Two cuts with G41 and nothing that cancels it: does this control need the G40 before a rapid?
 
-
-D3_NOSE = 0.0313  # the nose radius the expected sizes are worked out for
-D3_G40 = (1.0, -0.9)  # the G40 band: diameter, Z of its shoulder
-D3_G41 = (0.9, -0.5)  # the G41 band
-D3_CHAMFER = 0.1  # 45 degrees, on the front of the G41 band
-
-
-def d3() -> str:
-    """One part that shows which of G40 and G41 cuts the programmed size.
-
-    A G40 band behind a G41 band with a 45 degree chamfer, the last pass of both 0.0125 deep.
-    Round 2 (C1) put them one nose radius apart, so at most one can be the programmed size. Every
-    leg is longer than the nose radius, and the tool is off the part where compensation starts
-    and ends.
+    A POSITION event has no tool offset (round 1, CT03AIN.PT4; manual 8.1), so once the file is events
+    nothing should be left to cancel. The second cut does not say G41 again. The first and the last
+    event are the same point, so the DRO shows whether the rapids moved the tool over.
     """
-    lines = ["(D3 - G40 BAND AND G41 BAND, REAL CUT)", "G99 G40", "G20", "T10 M06", "G97 S600 M03",
-             "G00 X1.5000 Z0.1000"]
-    for dia, z in ((1.15, -0.88), (1.075, -0.89), (1.025, -0.895), D3_G40):
-        lines += [f"G00 X{f(dia)} Z0.1000", f"G40 G01 X{f(dia)} Z{f(z)} F0.0040", f"G01 X1.5000 Z{f(z)}",
-                  "G00 X1.5000 Z0.1000"]
-    for dia, z, chamfer in ((0.95, -0.49, 0.0), (0.925, -0.495, 0.05), (*D3_G41, D3_CHAMFER)):
-        if chamfer:  # the chamfer's line, carried on to Z0.1 in front of the part
-            lines += [f"G00 X{f(dia - 2 * (chamfer + 0.1))} Z0.1000", f"G41 G01 X{f(dia)} Z{f(-chamfer)} F0.0040",
-                      f"G01 X{f(dia)} Z{f(z)}"]
-        else:
-            lines += [f"G00 X{f(dia)} Z0.1000", f"G41 G01 X{f(dia)} Z{f(z)} F0.0040"]
-        lines += [f"G01 X1.1000 Z{f(z)}", f"G40 G00 X1.5000 Z{f(z)}", "G00 X1.5000 Z0.1000"]
-    return "\n".join(lines + ["M30", "%"])
-
-
-def d3_sizes(g40_off: float, g41_off: float, chamfer: float, nose: float = D3_NOSE) -> str:
-    """The sizes to expect: how many nose radii too deep each band is cut, and the chamfer's length."""
-    (dia40, z40), (dia41, z41) = D3_G40, D3_G41
-    return (f"{dia40 - 2 * g40_off * nose:.4f} | {-z40 + g40_off * nose:.4f} | {dia41 - 2 * g41_off * nose:.4f} | "
-            f"{-z41 + g41_off * nose:.4f} | {chamfer:.4f}")
+    return "\n".join([
+        "(D12 - NO G40 AFTER A CUT, AIR RUN, NO PART)", "G99 G40", "G20", "T2 M06", "G97 S1000 M03",
+        "G00 X1.5000 Z0.1000",
+        "G00 X1.0000",
+        "G41 G01 Z-0.5000 F0.0050",
+        "G01 X1.2000",
+        "G00 X1.5000 Z-0.4000",
+        "G00 Z0.1000",
+        "G00 X0.9000",
+        "G01 Z-0.4000",
+        "G01 X1.1000",
+        "G00 X1.5000 Z-0.3000",
+        "G00 Z0.1000",
+        "M30", "%"])
 
 
 D4_MINOR = 0.9437 - 0.0722 + 2 * 0.002  # 1-12 UNF-3A: mid pitch diameter, a sharp V under it, a tip of R0.002
@@ -141,17 +115,10 @@ def d11() -> str:
         "M30", "%"])
 
 
-D3_ROWS = "\n".join(f"| {name} | {sizes} |" for name, sizes in (
-    ("A: G41 cuts the programmed size", d3_sizes(1, 0, D3_CHAMFER)),
-    ("B: G40 cuts the programmed size", d3_sizes(0, -1, D3_CHAMFER - D3_NOSE)),
-    ("C: both do, and R is ignored", d3_sizes(0, 0, D3_CHAMFER - (2 - math.sqrt(2)) * D3_NOSE))))
-D3, D4, D4B, D9, D11 = d3(), d4(), d4("D4B", 150), d9(), d11()
-D10 = (POSTED / "D10.CAM").read_bytes().decode("ascii").replace("\r\n", "\n").rstrip("\n")
-D10_READS = re.search(r"DRO MUST READ (X\S+ Z[\d.]+\d)", D10).group(1)
-# The first roughing cut: a G41 block with its X left out, and its feed said earlier.
-D10_CUT = next(n for n, line in events(D10) if "G41 G01 Z" in line)
-D10_X, D10_Z = re.search(r"G00 (X[\d.]+)\nN\d+ G41 G01 (Z-[\d.]+)\n", D10).groups()
-D10_FEED = re.search(r"F([\d.]+)", D10).group(1)
+D4, D4B, D11, D12 = d4(), d4("D4B", 150), d11(), d12()
+D13 = (POSTED / "D13.CAM").read_text(encoding="ascii").replace("\r\n", "\n").strip()
+T2_NOSE = float(re.search(r"T2 NOSE R([\d.]+)", D13).group(1))
+D12_RAPID = f"X{f(1.5 - 2 * T2_NOSE)} Z{f(0.1 - T2_NOSE)}"  # the tip, with the nose centre at X1.5 Z0.1
 D4_PASSES = [1.0 - (1.0 - D4_MINOR) * math.sqrt(n / 8) for n in range(1, 9)]
 D4_DEPTH = (1.0 - D4_MINOR) / 2
 D4_MARK = 0.5 + (D4_DEPTH + 0.002) * math.tan(math.radians(30))  # Z END and the insert's flank
@@ -159,105 +126,63 @@ D4_MARK_OVERRUN = D4_MARK + D4_DEPTH * math.tan(math.radians(29.5))
 
 
 # The fork's machine settings that an answer goes into, as FreeCAD's machine editor labels them.
-BY, FOLLOWS, CHECK, SHORTEST, PULL_OUT, PAST_END, IN_MATERIAL = SETTINGS = (
-    "Nose radius applied by", "G40 follows", "Radius check at tool changes", "Shortest segment (in)",
+EVERY_PASS, SHORTEST, PULL_OUT, PAST_END, IN_MATERIAL = SETTINGS = (
+    "G40 after every pass", "Shortest segment (in)",
     "Outside threads: pull-out (in)", "Thread passes run past Z END", "Thread ending in material")
 
 
 # ----------------------------------------------------------------------------- checklist
 
 CHECKLIST = f"""\
-# Machine round {ROUND} checklist, what is left (print this)
+# Machine round {ROUND} checklist (print this)
 
 Generated by `generate.py`. Copy `machine-tests/usb/*.CAM` into the USB folder `{USB_FOLDER}`.
 Control in INCH mode. Open each file with Open As CAM. Fill in the reply template at the end.
 
-- D9 is only opened. D10 is opened and its first moves run in the air. D11 is an air
-  run. D3, D4 and D4B cut metal, after an air
-  run.
-- Short of time: D3 alone. Every turning file rests on it.
-- **Into a setting** under a test says which answers go straight into the addon, and where. Section 7 says how.
+- D12 and D11 run in the air. D13, D4 and D4B cut metal, after an air run.
+- Short of time: D12 and D13.
+- **Into a setting** under a test says which answers go straight into the addon, and where. Section 5 says how.
   Every other answer needs a change to the addon first.
 
-## 1. D3: which of G40 and G41 cuts the programmed size (the most important test)
+## 1. D12: is G40 needed before a rapid? (air run, no part)
 
 ```
-{D3}
+{D12}
 ```
 
-Expected {len(events(D3))} events. One part: a band cut with G40 (1.0000 diameter, shoulder at 0.9000) and in front
-of it a band cut with G41 (0.9000 diameter, shoulder at 0.5000) with a 0.1000 x 45 degree chamfer.
+T2 with RADIUS {T2_NOSE} in the tool table. Two cuts with G41 and no G40 after them.
 
-Setup:
-
-1. Aluminium or plastic bar, 1.25 to 1.30 in diameter, at least 1.5 in sticking out of the chuck. No
-   tailstock.
-2. T10: a right-hand turning tool. Use an insert with a 1/32 nose if you can. In the tool table check
-   its TYPE (1, right-hand turn/face), RADIUS (.0313 for a 1/32 nose) and that X MOD and Z MOD are 0.
-   Write all of them down.
-3. DRO mode, tool 10: face the end by hand, then Z ABS SET 0 there. Take a skim cut along the OD by
-   hand, measure that diameter with a micrometer, then X ABS SET to the measured value.
-4. Check S600 and F.004 per rev suit the material; change them in the events if not. Do not change X
-   or Z.
-5. First run it in the air: move Z ABS 0 at least 2 in away from the part, run, then set Z back by
-   touching the face again. X on the DRO must not go below 0.45 (the last pass starts near 0.5), nor Z
-   below -0.95.
-6. Cut it with the feed override low. Single step the first pass.
-
-**Measure before taking the part out, all from the faced end:** both diameters with a micrometer, both
-shoulders and the length of the chamfer (faced end to its outer edge) with a caliper.
-
-Sizes to expect with RADIUS {D3_NOSE} in the tool table. With another RADIUS the G40 diameter in row A is
-1.0000 less twice it:
-
-| | G40 diameter | G40 shoulder | G41 diameter | G41 shoulder | Chamfer |
-|---|---|---|---|---|---|
-{D3_ROWS}
-
-A is what rounds 2 and 3 point to. C goes against round 2. Diameters within 0.003 and lengths within 0.008
-of a row count as that row. Anything else: send the numbers, cut nothing more with G41 or G40.
+1. Open it. Expected {len(events(D12))} events. Are events 2, 3, 6 and 7 all TOOL OFFSET LEFT?
+2. No part, Z 0 at least 1 in clear of the jaws. Single step. Read the DRO at the end of event 1, halfway through
+   event 2, and at the end of event {len(events(D12))}. Expected: **{D12_RAPID}**, then X1.0000, then the first one again.
 
 **Into a setting:**
 
-- Row A: nothing to change.
-- Row B or C: **{BY}**: FreeCAD, and **{FOLLOWS}**: Tool tip. Both, or the sizes are wrong.
-- No row: no setting helps. Post nothing for cutting.
+- All LEFT, and the last reading is the first one: rapids take no offset. **{EVERY_PASS}**: off.
+- The last reading is not the first: a rapid keeps the offset. Leave it on.
+- Event 6 is not LEFT: the offset has to be said again for each cut. Leave it on; the addon needs a change first.
 
-## 2. D9: short blocks (open only)
+## 2. D13: rough and finish a part with arcs (cut)
 
-```
-{D9}
-```
+Posted by the addon for T2, nose {T2_NOSE}: face, rough to 0.0098 over, finish. Straight cuts and tapers are proven. New:
+arcs both ways and a face cut from the centre out.
 
-D1's moves with nothing repeated: no X or Z that stays the same, no second G00 or G01 in a row.
-Open it. Does it open with {len(events(D9))} events, as D1 did, and does LOOK show the same step?
+1. Aluminium or plastic bar, 1.5 to 1.6 in diameter, at least 1.75 in out of the chuck. Z ABS 0 is 0.04 inside the
+   end of the bar: the program faces that much off. An X limit must allow X -0.15.
+2. Open it. Expected {len(events(D13))} events. LOOK: a rounded front corner and a fillet up to the large diameter.
+3. Air run it first.
+4. Cut it, feed override low at first.
 
-**Into a setting:** both yes: **Duplicate Commands** off, on the Options tab. Otherwise leave it on.
-
-## 3. D10: a whole part from the fork (open, look, step the first moves in the air)
-
-Not cut: D3 comes first. A 1-8 stud: face, rough, groove, finish, thread, with three tools. New to the
-control: M00, and roughing as G41 passes.
-
-1. Open it. Expected {len(events(D10))} events. Any message word for word. Then look at event {D10_CUT}, the first roughing cut:
-   TOOL OFFSET LEFT, X BEGIN and X END both {D10_X[1:]}, Z END {D10_Z[1:]}, feed {D10_FEED} per rev. The file leaves out
-   what has not changed, also beside G41, which this control has not been shown yet.
-2. LOOK: roughing lines at the diameters they cut, a groove, the chamfered outline.
-3. TOOL PATH: does it draw without an error? With R .0315 the path should run .03 beside the lines.
-4. No part in the chuck. T10's RADIUS at .0315. Run in single step up to the first stop only. Does it stop and
-   ask for GO? The DRO should read **{D10_READS}**, within 0.001.
-5. Stop the program, set T10's RADIUS to .0157 and do step 4 again: X should read about 0.031 higher and Z
-   0.016 higher. Put the radius back.
+**Measure before it leaves the chuck:** the small diameter, 1.0000, and the large one, 1.4000. Both radii are 0.2000:
+does a gauge fit the corner and the fillet? Is there a pip in the middle of the face? Any step where a straight
+meets an arc?
 
 **Into a setting:**
 
-- It does not stop, or the DRO reads the same with both radii: **{CHECK}**: off.
-- It does not open, or event {D10_CUT} has other numbers: **Duplicate Parameters** on, on the Options tab. Every block is
-  then written in full.
-- Opening or TOOL PATH gives Warning 5664, tool compensation failed: **{SHORTEST}**: 0.001.
-- Any other message or reading: no setting. Send it word for word.
+- Opening or running it gives Warning 5664, tool compensation failed: **{SHORTEST}**: 0.001.
+- Any other message or size: no setting. Send it word for word.
 
-## 4. D4: a thread that stops in solid material (no relief)
+## 3. D4: a thread that stops in solid material (no relief)
 
 ```
 {D4}
@@ -313,7 +238,7 @@ If it covers the same part of a turn, it follows the spindle.
 No setting: a last pass that does not reach X MINOR, the pause at the end of a pass, the depth of each pass, and
 all of D4B.
 
-## 5. D11: a thread cut away from the chuck (air run, no part)
+## 4. D11: a thread cut away from the chuck (air run, no part)
 
 ```
 {D11}
@@ -326,26 +251,18 @@ away from the chuck? At the end of a pass, does X get larger before the tool goe
 
 No setting: left-hand threads have to be built first, whatever the answer.
 
-## 6. Information
-
-The Save As list of formats. No setting.
-
-## 7. After the visit: putting answers into the addon
+## 5. After the visit: putting answers into the addon
 
 1. FreeCAD: Preferences, CAM, **Assets**. Select the TRAK TRL 1630SX and edit it.
-2. The settings are on the **Postprocessor** tab; the two Duplicate ones are on the **Options** tab. Change only what a
-   test above names. A changed setting is marked and has a Reset.
+2. The settings are on the **Postprocessor** tab. {EVERY_PASS} is on the Post Process dialog's Options tab as
+   well, for one file. Change only what a test above names. A changed setting is marked and has a Reset.
 3. Save. Open the job, **recompute** it, and post again: a file posted before does not change.
 4. Read the new file's header.
 
 | Test | Answer | Setting | Value |
 |---|---|---|---|
-| D3 | row B or C | {BY} | FreeCAD |
-| | | {FOLLOWS} | Tool tip |
-| D9 | opens, same step | Duplicate Commands (Options tab) | off |
-| D10 | does not open, or event {D10_CUT} is wrong | Duplicate Parameters (Options tab) | on |
-| D10 | no stop, or the same DRO with both radii | {CHECK} | off |
-| D10 | Warning 5664 | {SHORTEST} | 0.001 |
+| D12 | all LEFT, the same DRO at the first and last event | {EVERY_PASS} | off |
+| D13 | Warning 5664 | {SHORTEST} | 0.001 |
 | D4 air run | X on the way back | {PULL_OUT} | (X - X MINOR) / 2 |
 | D4 | last mark about {D4_MARK:.3f} | {PAST_END} | off |
 | D4 | RING or FADE | {IN_MATERIAL} | Leaves a ring, Fades out |
@@ -353,17 +270,14 @@ The Save As list of formats. No setting.
 ## Reply template
 
 ```
-D9: opens=_ events=__ LOOK_same=_
-D3: type=__ R=______ material=________ skim_OD=______ events=__
-    G40: diameter=______ shoulder=______   G41: diameter=______ shoulder=______ chamfer=______
-D10: opens=_ events=___ event{D10_CUT}_ok=_ LOOK_ok=_ TOOL_PATH_ok=_ message=________________
-    stops_for_GO=_  DRO=X______ Z______   with R .0157: X______ Z______
+D12: opens=_ events=__ 2,3,6,7_LEFT=_  DRO event 1: X______ Z______  mid event 2: X______  last event: X______ Z______
+D13: opens=_ events=__ message=________________
+     small=______ large=______ corner_fits=_ fillet_fits=_ pip=_ steps=_
 D11: opens=_ Z_BEGIN=______ Z_END=______ cuts_away_from_chuck=_ pulls_out_to_larger_X=_ message=____________
 D4 air run: last pass goes back at X=______
 D4: pitch=______ X_MINOR=______ X=_____ _____ _____ _____ _____ _____ _____ _____ spring=_____
     pulls_out_at_once=_  end=RING/FADE over ____ turn  last_mark=______
 D4B (150 RPM): pulls_out_at_once=_  end=RING/FADE over ____ turn  last_mark=______
-SaveAs=________________
 ```
 """
 
@@ -381,9 +295,9 @@ def main() -> None:
     USB.mkdir(exist_ok=True)
     for old in USB.iterdir():
         old.unlink()
-    for name, text in (("D3", D3), ("D4", D4), ("D4B", D4B), ("D9", D9), ("D11", D11)):
+    for name, text in (("D4", D4), ("D4B", D4B), ("D11", D11), ("D12", D12)):
         write(USB / f"{name}.CAM", text)
-    (USB / "D10.CAM").write_bytes((POSTED / "D10.CAM").read_bytes())
+    (USB / "D13.CAM").write_bytes((POSTED / "D13.CAM").read_bytes())
     (HERE / "CHECKLIST.md").write_text(CHECKLIST)
     print("wrote", ", ".join(sorted(p.name for p in USB.iterdir())), "and CHECKLIST.md")
 

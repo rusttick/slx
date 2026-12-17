@@ -14,18 +14,18 @@ that proved it.
 Page numbers and links are in [turning_cam_structure.md](turning_cam_structure.md).
 
 **How well a result is known:** *opened* (the control converted it), *air* (run with no part), *metal* (cut and
-measured). A rule about size counts as proven only in **metal**. None is yet.
+measured). A rule about size counts as proven only in **metal**.
 
 ## Nose radius
 
 | Rule | From | This lathe | Known from | Next test |
 |---|---|---|---|---|
-| The tool is touched off, and the DRO reads, at its tangent lines | common, SWI | matches | manual only | D3 |
+| The tool is touched off, and the DRO reads, at its tangent lines | common, SWI | matches: a tool touched off so cuts to size | metal, round 4: the DRO showed the size while cutting | |
 | G41: tool left of the path, G42: right, looking along the travel | common | matches | air, C1 | |
-| OD toward the chuck is G42, a bore G41 | Fanuc, Haas | **differs: mirrored.** OD is G41 | air, C1 | D3 |
-| G41/G42: the file holds the part's edge and the control applies R | common | not known | C1 and D1 point to a match | **D3** |
-| G40: the tip follows the file, so straight cuts read true | common | **differs:** the nose centre does, as on a Fanuc with tip number 0. Taken as true | air, D1 (DRO); other owners' reports | **D3** |
-| Compensation starts and ends with the tool off the part, on a move of at least R | Haas | not known | | keep to it |
+| OD toward the chuck is G42, a bore G41 | Fanuc, Haas | **differs: mirrored.** OD is G41, a face toward the centre G42. A bore is G42 by the same rule, not tried | metal, round 4 | a bore |
+| G41/G42: the file holds the part's edge and the control applies R | common | matches: diameter, face, 45 and 30 degree tapers. Arcs not cut | metal, round 4 | D13 |
+| G40: the tip follows the file, so straight cuts read true | common | **differs:** the nose centre does, as on a Fanuc with tip number 0 | air, D1; follows from G41 cutting to size, since C1 has the two R apart | D12 |
+| Compensation starts and ends with the tool off the part, on a move of at least R | Haas | kept to in every cut so far; not known what happens otherwise | metal, round 4 | keep to it |
 | An inside corner tighter than R is refused | Fanuc | similar: very short segments fail | air, C3, D2 | |
 | R has no effect on grooving and threading cycles | Fanuc, Haas | not known | | later |
 
@@ -35,15 +35,16 @@ G40 and G41 cannot both read true here: C1 measured them R apart.
 
 | Rule | From | This lathe | Known from | Next test |
 |---|---|---|---|---|
-| X is a diameter | common, SWI | matches | air | D3 |
+| X is a diameter | common, SWI | matches | metal, round 4 | |
 | G20 inch, G21 mm | common | matches | opened, C5 | |
 | I and K run from the arc's start to its centre; I is a radius | common, SWI | matches | opened, CT03AIN | |
 | A convex OD corner toward the chuck is G03 | Fanuc | **differs: mirrored.** It is G02 | opened, CT03AIN, C2 | |
-| An X or Z that does not change may be left out | common, SWI | matches | air, AIR.CAM | |
-| A G00 or G01 that repeats may be left out | common, SWI | not known | | D9 |
+| An X or Z that does not change may be left out | common, SWI | matches, also beside G41 and G42 | metal, round 4 | |
+| A G00 or G01 that repeats may be left out | common, SWI | matches | metal, round 4 | |
+| G40 before the rapid after a compensated cut | Haas, Fanuc | perhaps not needed: a POSITION event has no tool offset | manual 8.1, CT03AIN | D12 |
 | G96/G97 surface speed or RPM, G98/G99 feed per minute or per rev | Fanuc, SWI | matches | opened, C2 | |
 | G50 sets the highest RPM | Fanuc | **differs:** ignored, set it at the control | manual | |
-| M00 stops until GO | common, SWI | not known | | D10 |
+| M00 stops until GO | common, SWI | matches. It shows 15 characters of its block's comment | metal, round 4 | |
 | A tool is `T0101` | Fanuc, Haas | **differs:** `T1 M06` | opened | |
 
 ## Cycles
@@ -63,11 +64,12 @@ fork.
 
 ## Where the fork assumes more than is proven
 
-| The fork | Assumes | If D3 says otherwise |
+| The fork | Assumes | Settled by |
 |---|---|---|
-| Face, Rough, Finish: the part's edge with G41 or G42 | D3 row A | row B or C: the machine settings Nose radius applied by: FreeCAD and G40 follows: Tool tip. The file is then the tip's path with G40, tapers and arcs included |
-| Radius check: G40 sends the nose centre to the point | D3 row A | row B or C: the stop reads the same for any R, so it checks nothing |
-| Groove: the corner with G40 and R 0 | nothing | |
+| Finish: arcs come out as straight cuts and tapers do | G41 cuts an arc's radius true | D13 |
+| Radius check (off): G40 sends the nose centre to the point | D1, in the air. **In doubt:** the DRO at an M00 never showed what was expected (round 4) | nothing planned |
+| Anything in a bore | G42 toward the chuck, the mirror image of G41 | a bored part |
+| Groove: the corner with G40 and R 0 | nothing | a first groove |
 
 Owners of this control on Autodesk's forum describe the same as D1: "When I remove the radius of the tools, setting
 them to zero, it machines on size", with the events at tool centre, and "it tries to add compensation all the
@@ -75,7 +77,7 @@ time". Read in search excerpts only; the pages refuse automated readers:
 [SLX lathe](https://forums.autodesk.com/t5/hsm-post-processor-forum/prototrak-slx-lathe-xyz-machine-tools/td-p/6101136),
 [SLX post](https://forums.autodesk.com/t5/fusion-360-manufacture/prototrak-slx-lathe-post/td-p/6796019/page/2).
 
-**Until D3 is cut and measured, no posted file is for cutting.**
+**Posted outside turning, facing and tapers are proven.** Arcs, bores, grooves and threads are each a test cut the first time.
 
 ## Rules for a test
 

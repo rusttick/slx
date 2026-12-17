@@ -1,4 +1,4 @@
-# Working notes (state at the end of 2026-12-15)
+# Working notes (state at the end of 2026-12-16)
 
 For picking the work up. The design is `../TurningAddon/SLX.md`; the manual steps are
 `../TurningAddon/INSTALL.md`. This file holds what neither of those says.
@@ -21,7 +21,11 @@ tool, Turn Face, Turn Rough, Turn Groove, Turn Finish, Turn Thread, Post Process
   G40 and R 0. Rough leaves a groove with a Turn Groove alone. In a bore it is planned on the
   mirror image. No face grooves.
 - Radius check after each tool change (`check` in `cam.py`, `_radius_check` in the post): G40 to a round DRO
-  reading, then M00. Not for threads and drills. Machine setting, on.
+  reading, then M00. Not for threads and drills. Machine setting, off: the user leaves R to the operator, and the DRO
+  did not show the expected numbers at the stop (why is not known, and nobody is looking).
+- G40 after every pass (`g40_every_pass`): on. Off, one G40 follows a run of cuts by one tool on one side (`_stays_on` in
+  `cam.py`) and the header says to air run it. The one setting that is also in the Post Process dialog: `per_post` in
+  `machine.py` gives it FreeCAD's scope "job".
 - Profile and Chamfer are off the toolbar and not posted for a nosed tool. Drill and Part-off post as their path;
   looked at once, no test.
 - Thread with no relief: Ends In Material on the Thread operation. The check lets the insert
@@ -83,14 +87,14 @@ tool, Turn Face, Turn Rough, Turn Groove, Turn Finish, Turn Thread, Post Process
   white on white (Windows).
 - The post follows FreeCAD's Duplicate Commands and Duplicate Parameters. The shipped machine repeats G00 and G01 and
   leaves out what else has not changed: X and Z, also beside G41 and G42, the feed, the compensation, a rapid to
-  where the tool is. SLX.md §9. The events are the same either way; D10 is the first such file for the lathe.
+  where the tool is. SLX.md §9. The events are the same either way, and parts have been cut with both left out.
 - FreeCAD's check before posting warns of a turning tool only for settings its operations use
   (`check_before_posting` in `PathTurnController.py`).
 
 Checks, all passing when last run, from the fork root:
 
-    .venv/bin/pytest                                              464 desk tests
-    <freecadcmd> tests/freecad/run.py                             228 FreeCAD tests
+    .venv/bin/pytest                                              468 desk tests
+    <freecadcmd> tests/freecad/run.py                             230 FreeCAD tests
     .venv/bin/python -m unittest tests.test_spindle_gui tests.test_spindle_commands \
         tests.simulation.test_seek tests.simulation.test_motion \
         tests.test_toolbit_shape_compat tests.test_tool_library_adapter      101 upstream tests
@@ -167,11 +171,11 @@ Nothing in the fork is half done.
 A. **The move after a thread**: see the end of "Machine tests still owed".
 
 A live centre, the chuck and the toolholders wait for each other: the user wants no live centre until the chuck and
-the whole holders are modelled. With a centre in, today: turn Radius check at tool changes off, select faces in
+the whole holders are modelled. With a centre in, today: keep Radius check at tool changes off, select faces in
 Turn Finish so that the front face is left alone, and use no Turn Face.
 
-0. After D3: row A changes nothing; row B or C is two machine settings (section 7 of `machine-tests/CHECKLIST.md`).
-   Then: the holder in the checks, a pass along the contour after roughing (tapers and arcs are left in steps now).
+0. After D12: the default of G40 after every pass, its source and `known`; the header's air run line goes if off is
+   safe. Then: the holder in the checks, a pass along the contour after roughing (tapers and arcs are left in steps now).
    The user also asks for: left-hand tools, cutting away from the chuck, for Rough and Finish (the planner on the part turned end
    for end; the tip is on the +Z side, so the radius check and the tool type differ; needs a lathe test of the
    compensation); left-hand threads (cut from the chuck end with the spindle forward: waits for D11, and needs a
@@ -184,18 +188,16 @@ Turn Finish so that the front face is left alone, and use no Turn Face.
 3. Later: setup sheet, drill and bore cycles, feeds-and-speeds provider, a Thread
    operation filled from a PartDesign Hole.
 
-All of it rests on D1's reading: G40 sends the nose centre along the path. Owners of this control report the same
-(`turning_baseline.md`). Nothing has been cut yet. The first of each kind is a test cut.
+Cut to size so far, with G41 and G42: a diameter, a face, 45 and 30 degree tapers (round 4). Arcs, bores, grooves and
+threads have not been cut. The first of each kind is a test cut.
 
 ## Machine tests still owed
 
-Results so far are in `machine-tests/results/round3/notes.md`. Left in `machine-tests/CHECKLIST.md`:
+Results so far are in `machine-tests/results/round3/notes.md` and `round4/notes.md`. Left in `machine-tests/CHECKLIST.md`:
 
-- D10: a whole part from the fork opens, with X or Z left out beside G41 (if not: Duplicate Parameters on), M00 stops, and the DRO shows X3.5 Z1.5 there.
-- D9: a program without repeated G00 and G01 words opens. Then Duplicate Commands can go off.
-- D3: the first cut. A band with G40 and a band with G41 on one part show which cuts the programmed size,
-  and a chamfer whether tapers are right. `turning_baseline.md` says what rests on it. Cut no posted file
-  before it.
+- D12: two G41 cuts with no G40 between them, in the air. Whether rapids need it here.
+- D13: fixture c2_profile, faced, roughed and finished with T2: arcs, a face from the centre out.
+- In no file yet: a bore (G42 toward the chuck), and a groove (D10 in `machine-tests/posted/` has one).
 - D4: a 1-12 UNF-3A thread, as G138, that stops in material. RING or FADE where it stops: the
   user's part needs FADE (no relief, and no ring of thread depth round the part); RING means
   the control cannot make it. Whether passes at a plunge angle run past Z END
@@ -208,7 +210,7 @@ Results so far are in `machine-tests/results/round3/notes.md`. Left in `machine-
 The G00 after a thread makes no event (D5), so the tool leaves from the major diameter at Z BEGIN, not
 from the post's clear diameter. A thread that starts behind a narrower lip could hit it: not checked.
 
-Which answers are machine settings is in `machine-tests/CHECKLIST.md`, under each test and in section 7. Once an answer
+Which answers are machine settings is in `machine-tests/CHECKLIST.md`, under each test and in section 5. Once an answer
 is in, put it in the fork's profile as well: the default, its source, and `known`, which the machine editor shows. Not asked: an arc of exactly 180° (the
 fork never writes one).
 

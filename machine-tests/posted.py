@@ -6,8 +6,9 @@ Writes machine-tests/posted/*.CAM exactly as the fork's post processor returns t
 is expected beside this repository, in ../TurningAddon, and installed in FreeCAD. Run it again
 when the fork's output changes, then run generate.py.
 
-D10  a whole stud, fixture thread_od: face, rough, groove, finish and a 1-8 UNC-2A thread, with the
-     radius check at each tool change.
+D10  a whole stud, fixture thread_od: face, rough, groove, finish and a 1-8 UNC-2A thread.
+D13  fixture c2_profile with the tool that has cut so far, T2 with a 0.8 mm nose: face, rough and finish.
+     Both kinds of arc and a face cut from the centre out.
 """
 
 import sys
@@ -72,6 +73,34 @@ def d10():
     return text
 
 
+def d13():
+    from PathTurnScripts.PathTurnBase import ensure_turning_spindle_properties
+
+    document = open_fixture("c2_profile")
+    job, _ = make_job(document)
+    job.Machine = MACHINE
+    tool = add_tool(job, bit="vnmg_mvjnr", number=2)
+    operations = []
+    for module in (PathTurnFace, PathTurnRough, PathTurnFinish):
+        operation = module.Create(module.__name__.rsplit("PathTurn", 1)[-1], parentJob=job)
+        operation.ToolController = tool
+        operations.append(operation)
+    operations[0].Proxy.execute(operations[0])  # gives the tool its turning settings
+    ensure_turning_spindle_properties(tool, operations[0])
+    tool.SpindleSpeed, tool.TurnFeedMode, tool.TurnFeedPerRev = 1000, "Per revolution", 0.005 * IN
+    for operation in operations:
+        operation.Proxy.execute(operation)
+    box = job.Stock.Shape.BoundBox
+    print(f"D13 stock: diameter {box.XLength / IN:.4f}, Z {box.ZMin / IN:.4f} to {box.ZMax / IN:.4f}")
+    print("D13 not reached:", repr(operations[1].NotReached))
+    processor = PostProcessorFactory.get_post_processor({"job": job, "operations": operations}, "prototrak")
+    processor._machine = shipped_machine()
+    ((_, text),) = processor.export2()
+    FreeCAD.closeDocument(document.Name)
+    return text
+
+
 OUT.mkdir(exist_ok=True)
 (OUT / "D10.CAM").write_bytes(d10().encode("ascii"))
+(OUT / "D13.CAM").write_bytes(d13().encode("ascii"))
 print("wrote", ", ".join(sorted(path.name for path in OUT.iterdir())), flush=True)
