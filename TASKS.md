@@ -1,7 +1,7 @@
-# Build list, 2026-12-15
+# Build list, 2026-12-17
 
 With a radius in the tool table G40 follows the nose centre, and G41/G42 cut the programmed size: proven in metal
-for diameters, faces and tapers (`turning_baseline.md`).
+for diameters, faces, tapers and arcs (`turning_baseline.md`).
 
 | # | Task | State |
 |---|---|---|
@@ -15,7 +15,7 @@ for diameters, faces and tapers (`turning_baseline.md`).
 | 8 | Profile and Chamfer off the toolbar and menu | built |
 | 9 | Panels, help, icons, registration | built, opened off screen |
 | 10 | Tests, docs, golden files | done |
-| 11 | A posted program for the next visit | done: D13 |
+| 11 | A posted program for the next visit | done |
 | 12 | G40 and the sense of left and right as machine settings | done |
 | 13 | Grooves in a bore | done |
 | 16 | The machine editor explains itself | done |
@@ -23,11 +23,15 @@ for diameters, faces and tapers (`turning_baseline.md`).
 | 18 | Turn Finish: exactly the faces picked, or the whole outside as now | done |
 | 20 | Header warning for outside threads deeper than the pull-out, a machine setting | done |
 | 22 | Nose radius applied by the control or by FreeCAD, a machine setting | done |
-| 21 | The move after a thread, checked against what is in front of it | **next** |
+| 24 | The default stock: a cylinder exactly round the body, which follows it until it is edited | **next** |
+| 25 | Turn Finish from the front face: start clear of the face and feed in | after 24 |
+| 21 | The move after a thread, checked against what is in front of it | after 25 |
+| 26 | Round 6: cuts for the bar and tools at hand, a groove with the parting tool | after 21 |
+| 27 | Round 6: a bore and an inside thread | waits for the user's stock sizes and tool list |
 | 19 | Live centre: keep every operation and the radius check clear of it | after the chuck and whole toolholders are modelled |
 | 14 | Left-hand tools, cutting away from the chuck | can start; needs a lathe test of G42 away from the chuck |
 | 15 | Left-hand threads | after D4 in REV and D11 |
-| 23 | G40 after every pass: a machine setting, also in the Post Process dialog, on by default | built; D12 says whether off is safe |
+| 23 | G40 after every pass: a machine setting, also in the Post Process dialog, off by default | done |
 
 Not built: the holder in the checks (the panels say so), grooves in a face, a last roughing pass along
 the contour.

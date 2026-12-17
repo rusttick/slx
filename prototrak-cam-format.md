@@ -53,9 +53,10 @@ Confirmed at the machine:
 - **Under G40 the centre of the nose follows the programmed path.** The control still uses R: with
   R 0.25 the DRO, which shows the tip, read 0.25 deeper in X and in Z than with R 0 (air run). The events and
   LOOK show the programmed numbers.
-- **G41 and G42 cut the programmed size**: a diameter, a face, 45 and 30 degree tapers (round 4, metal).
-- **A POSITION event has no tool offset** (manual 8.1; no such field in CT03AIN.PT4), so a rapid may not need G40
-  before it. D12 is to show it.
+- **G41 and G42 cut the programmed size**: a diameter, a face, 45 and 30 degree tapers (round 4, metal), arcs
+  both ways (round 5, metal).
+- **A POSITION event has no tool offset** (manual 8.1; no such field in CT03AIN.PT4), so a rapid needs no G40
+  before it, and one G41 holds for all the passes after it (round 5, metal).
 - **M00** stops and asks for GO, showing 15 characters of the comment in its block.
 - **Shortest segment:** 0.0003 in ran under G41 round outside corners with R 0.0313. 0.0002 in fails with any
   R > 0 ("Warning 5664 … Mill to mill tool compensation failed"). Keep segments ≥ 0.0005 in.
@@ -67,7 +68,8 @@ Confirmed at the machine:
 - **G137** `XB+1.0000A ZB+0.2500A XE+1.0000A ZE-1.0000A PI0.1250 NP08 SP01 A29.500 SI1 ST01
   S0300 T12` → THREAD, side OUTSIDE (SI1 = outside), pitch 0.125, 1 start.
 - **G138** with `XM` → custom THREAD with that X MINOR, also with an N number. SI0 → INSIDE: passes
-  go from XM out to XB and the tool pulls out toward the axis.
+  go from XM out to XB and the tool pulls out toward the axis. Outside, a 3/4-20 came out to size, and where it stops in
+  plain bar it fades out with no ring (round 5, metal).
 - **A G00 after a thread makes no event** when it goes back to where the G00 before the thread went.
 - **Repeated coordinates may be left out** of G00 and G01 blocks, also beside G41 and G42, and so may a repeated
   G00 or G01.

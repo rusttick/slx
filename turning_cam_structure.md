@@ -105,12 +105,12 @@ centre. The departure is deliberate, and FeatureCAM shows that it is not unheard
 
 - **Approach and departure are at least R long, with the tool clear of the part** [5, p. 70]. The start of a pass
   is not protected from a wrong R.
-- **Compensation is cancelled (G40) before the tool goes back.** Haas asks for a departure move after *each*
+- **Compensation is cancelled (G40) before the tool goes back,** on a control that applies it to rapids. Haas asks for a departure move after *each*
   compensated path, as long as the nose radius or longer and off the part [5, p. 70]. Fanuc and Haas both say a program must end
   with it cancelled, or the tool stops one R from where it was sent [4, §6.4.2; 5, p. 64]. The geometry behind it: left and
   right go by the direction of travel. The side that keeps the nose off the part on the cut puts it R *closer* on the
   way back and on the way in to the next pass. On the ProtoTRAK a rapid becomes a POSITION event, which has no
-  tool offset, so there may be nothing to cancel: machine test D12.
+  tool offset, so there is nothing to cancel: parts cut with one G40 after the last pass came out to size (round 5).
 - **No inside corner is tighter than R.** Fanuc stops with an alarm [4]. Here compensation failed on segments of
   0.0002 in (round 2).
 

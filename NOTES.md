@@ -1,4 +1,4 @@
-# Working notes (state at the end of 2026-12-16)
+# Working notes (state on 2026-12-17)
 
 For picking the work up. The design is `../TurningAddon/SLX.md`; the manual steps are
 `../TurningAddon/INSTALL.md`. This file holds what neither of those says.
@@ -23,8 +23,8 @@ tool, Turn Face, Turn Rough, Turn Groove, Turn Finish, Turn Thread, Post Process
 - Radius check after each tool change (`check` in `cam.py`, `_radius_check` in the post): G40 to a round DRO
   reading, then M00. Not for threads and drills. Machine setting, off: the user leaves R to the operator, and the DRO
   did not show the expected numbers at the stop (why is not known, and nobody is looking).
-- G40 after every pass (`g40_every_pass`): on. Off, one G40 follows a run of cuts by one tool on one side (`_stays_on` in
-  `cam.py`) and the header says to air run it. The one setting that is also in the Post Process dialog: `per_post` in
+- G40 after every pass (`g40_every_pass`): off, proven in metal. One G40 follows a run of cuts by one tool on one side
+  (`_stays_on` in `cam.py`). On is for a control that applies the offset to rapids. The one setting that is also in the Post Process dialog: `per_post` in
   `machine.py` gives it FreeCAD's scope "job".
 - Profile and Chamfer are off the toolbar and not posted for a nosed tool. Drill and Part-off post as their path;
   looked at once, no test.
@@ -74,6 +74,9 @@ tool, Turn Face, Turn Rough, Turn Groove, Turn Finish, Turn Thread, Post Process
   `PathTurnBase.control_profile`. The shipped definition holds none, so defaults come from the fork.
 - The simulator's turning profile engine and the stock guide cut threads as rings (`thread_rings` in
   `PathTurnSimulation/dexel/motion.py`). The grid engine leaves them out: 2.8 million triangles.
+- The simulator's default engine is the turning profile engine (`DEFAULT_ENGINE` in `PathSimGui.py`), not the first file
+  listed, which on Windows is the grid: 271 ms a mesh against 3, 26 times the triangles. If it is still slow on the other
+  computers: fewer sides to the solid (`maxSegments`).
 - Panels show a field only where it does something. A thread's path has the operation's Passes; its
   Pass Offset is gone.
 - Limits from the model: the Containment arrows take a selected point, edge or face (`PathTurnSnap.py`), each the end
@@ -97,7 +100,7 @@ Checks, all passing when last run, from the fork root:
     <freecadcmd> tests/freecad/run.py                             230 FreeCAD tests
     .venv/bin/python -m unittest tests.test_spindle_gui tests.test_spindle_commands \
         tests.simulation.test_seek tests.simulation.test_motion \
-        tests.test_toolbit_shape_compat tests.test_tool_library_adapter      101 upstream tests
+        tests.test_toolbit_shape_compat tests.test_tool_library_adapter      105 upstream tests
     .venv/bin/ruff check protolathe tests/protolathe tests/freecad posts Tools/make_shapes.py \
         PathTurnScripts/PathTurnSection.py PathTurnScripts/PathTurnFinish*.py \
         PathTurnScripts/PathTurnBore.py PathTurnScripts/PathTurnHelp*.py PathTurnScripts/PathTurnCuts.py \
@@ -160,22 +163,30 @@ plan's step 1, which changes no output. Its open decisions (section 7) are the u
 - Insert codes and holder codes of the tools actually used, for presets and fixtures.
 - The boring and internal threading bars: insert codes, smallest bores, tip radius. A 1-8 2B needs a
   tip of 0.0105 in or less.
-- The threading insert's tip radius. The bundled tool holds a 0.05 mm placeholder, and machine
-  test D4's minor diameter is for a tip of radius 0.002 in.
 - Is 1 mm the right fed approach for roughing? It is a machine setting.
 
 ## Next development steps, in order
 
 Nothing in the fork is half done.
 
-A. **The move after a thread**: see the end of "Machine tests still owed".
+A. **Default stock** (asked for 2026-12-17): a cylinder exactly round the body, that follows the body until the user edits it,
+   then keeps the typed numbers. Replace only FreeCAD's untouched default box, so that milling jobs and a stock already set
+   stay. FreeCAD's own Create Cylinder takes half the bounding box's diagonal as the radius, 1.41 times too large on a round part,
+   and its numbers are fixed. `stockCheckedFactory` in `PathTurnBaseGui.py` runs when an operation is made, after
+   which the stock's axis is checked.
+B. **The way in of a finish that starts at the front face**: it rapids to 1 mm past the axis at the face's own Z. ARCS.CAM (round
+   5) left a small mark in the centre. If G40 sends the nose centre there the insert is in the part; the mark was smaller than that
+   predicts. Start clear of the face and feed in: right either way.
+C. **The move after a thread**: see the end of "Machine tests still owed".
+D. **Round 6**: the cuts of `machine-tests/generate.py` made again for the bar at hand (0.9 in 4140), a groove with the parting
+   tool, a part that shows whether B removed the mark. The bore and inside thread tests wait until the user comes
+   back with stock dimensions and a tool list: do not write them before.
 
 A live centre, the chuck and the toolholders wait for each other: the user wants no live centre until the chuck and
 the whole holders are modelled. With a centre in, today: keep Radius check at tool changes off, select faces in
 Turn Finish so that the front face is left alone, and use no Turn Face.
 
-0. After D12: the default of G40 after every pass, its source and `known`; the header's air run line goes if off is
-   safe. Then: the holder in the checks, a pass along the contour after roughing (tapers and arcs are left in steps now).
+0. The holder in the checks, a pass along the contour after roughing (tapers and arcs are left in steps now).
    The user also asks for: left-hand tools, cutting away from the chuck, for Rough and Finish (the planner on the part turned end
    for end; the tip is on the +Z side, so the radius check and the tool type differ; needs a lathe test of the
    compensation); left-hand threads. Two ways. Spindle in REV, cut toward the chuck by a left-hand tool
@@ -192,20 +203,17 @@ Turn Finish so that the front face is left alone, and use no Turn Face.
 3. Later: setup sheet, drill and bore cycles, feeds-and-speeds provider, a Thread
    operation filled from a PartDesign Hole.
 
-Cut to size so far, with G41 and G42: a diameter, a face, 45 and 30 degree tapers (round 4). Arcs, bores, grooves and
-threads have not been cut. The first of each kind is a test cut.
+Cut to size so far: a diameter, a face, 45 and 30 degree tapers (round 4), a shoulder, arcs both ways, a 3/4-20 2A thread that
+fades out in material (round 5). Bores, grooves, inside threads and threads deeper than 0.035 have not been cut. The first of each kind is a test cut.
 
 ## Machine tests still owed
 
-Results so far are in `machine-tests/results/round3/notes.md` and `round4/notes.md`. Left in `machine-tests/CHECKLIST.md`:
+Results so far are in `machine-tests/results/round3/notes.md`, `round4/notes.md` and `round5/notes.md`. Left in `machine-tests/CHECKLIST.md`:
 
-- D12: two G41 cuts with no G40 between them, in the air. Whether rapids need it here.
-- D13: fixture c2_profile, faced, roughed and finished with T2: arcs, a face from the centre out.
-- In no file yet: a bore (G42 toward the chuck), and a groove (D10 in `machine-tests/posted/` has one).
-- D4: a 1-12 UNF-3A thread, as G138, that stops in material. RING or FADE where it stops: the
-  user's part needs FADE (no relief, and no ring of thread depth round the part); RING means
-  the control cannot make it. Whether passes at a plunge angle run past Z END
-  (`thread_infeed_overruns`, assumed true). X on the last pass: whether the control cuts to XM.
+- In no file yet: a groove, with the parting tool (D10 in `machine-tests/posted/` has one). A bore (G42 toward the chuck) and an
+  inside thread wait for the user's stock sizes and tool list; the lathe is not set up for them.
+- D4: a 1-12 UNF-3A thread, as G138, that stops in material; for a 1.0 in bar, to be changed. Whether passes at a plunge angle run past Z END
+  (`thread_infeed_overruns`, assumed true).
 - D4, air run first: how far a pass pulls out. The manual says 0.050 in; D6 fits 0.050 from the pass.
   If so, a thread deeper than that (coarser than about 15 per inch) is dragged through on the way back.
   Then the post must refuse it or find another cycle: now it only warns.
@@ -218,8 +226,9 @@ Results so far are in `machine-tests/results/round3/notes.md` and `round4/notes.
 The G00 after a thread makes no event (D5), so the tool leaves from the major diameter at Z BEGIN, not
 from the post's clear diameter. A thread that starts behind a narrower lip could hit it: not checked.
 
-Which answers are machine settings is in `machine-tests/CHECKLIST.md`, under each test and in section 7. Once an answer
-is in, put it in the fork's profile as well: the default, its source, and `known`, which the machine editor shows. Not asked: an arc of exactly 180° (the
+Which answers are machine settings is in `machine-tests/CHECKLIST.md`, under each test and in section 5. Once an answer
+is in, put it in the fork's profile as well: the default, its source, and `known`, which the machine editor shows. Then
+tick the feature in the fork's README, under Status, if nothing about it is open any more. Not asked: an arc of exactly 180° (the
 fork never writes one).
 
 ## Known bug, not being worked on
