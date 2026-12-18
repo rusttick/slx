@@ -103,8 +103,9 @@ tool, Turn Face, Turn Rough, Turn Groove, Turn Finish, Turn Thread, Post Process
 
 Checks, all passing when last run, from the fork root:
 
-    .venv/bin/pytest                                              472 desk tests
-    <freecadcmd> tests/freecad/run.py                             263 FreeCAD tests
+    .venv/bin/pytest                                              489 desk tests
+    <freecadcmd> tests/freecad/run.py                             297 FreeCAD tests
+    <FreeCAD's python> -m unittest tests.simulation.test_turning_profile_engine      5 tests; it needs numpy
     .venv/bin/python -m unittest tests.test_spindle_gui tests.test_spindle_commands \
         tests.simulation.test_seek tests.simulation.test_motion \
         tests.test_toolbit_shape_compat tests.test_tool_library_adapter      105 upstream tests
@@ -112,10 +113,71 @@ Checks, all passing when last run, from the fork root:
         PathTurnScripts/PathTurnSection.py PathTurnScripts/PathTurnFinish*.py \
         PathTurnScripts/PathTurnBore.py PathTurnScripts/PathTurnHelp*.py PathTurnScripts/PathTurnCuts.py \
         PathTurnScripts/PathTurnFace*.py PathTurnScripts/PathTurnGroove*.py PathTurnScripts/PathTurnRough.py \
-        PathTurnScripts/PathTurnMachine*.py PathTurnScripts/PathTurnStock.py
+        PathTurnScripts/PathTurnMachine*.py PathTurnScripts/PathTurnStock.py \
+        PathTurnScripts/PathTurnChain.py
 
 I never run git. What is committed in either repository is unknown to me; each reply listed the
 files its step left uncommitted.
+
+## Refactor and FreeCAD versions
+
+`mid-development-architecture-review.md` is the review and the plan: target layers, order of work, and stable FreeCAD
+beside the weekly builds. The refactor waits until the user has finished testing; its section 7 has decisions for the
+user. Nothing of it is built, stage 0 included. Until the post checks for it, a job must be recomputed after a change
+in the machine editor: the post writes the old program without a warning.
+
+## Stock passed from operation to operation (TASKS.md 28, built 2026-12-17, not committed)
+
+The stock one operation leaves is the stock the next one starts from, and any valid body can be the job's stock.
+The design is in SLX.md §3, "Stock from operation to operation"; what the user has to know is in INSTALL.md §6 and §9.
+
+- `protolathe/stock.py`: an outline as pieces for the engine (`outside`), what is left as cells a planner can ask
+  (`Stock`), a hole seen as the outside of a part (`Hollow`), an insert drawn smaller (`shrunk`).
+- `PathTurnStockPreview.py`: `StockBefore(operation)`, `stock_polygon`, `shape_outline`, `rapids_through`.
+- `PathTurnChain.py`: the marks `TurnCut` and `TurnStockFrom`, touching the later operations, the watcher of job changes.
+- Rough and Face plan from it; a bore is roughed from the hole that is there (`hole_for` in `PathTurnBore.py`);
+  Finish and Groove find their way in from it; every operation's rapids are held against it (`check_rapids`).
+- The post refuses an operation that is out of date and writes `STOCK AT THE START: …` as the header's second line.
+
+The work is in seven patches in `downloads/stock-chain-steps/` (not in git), one per step, in order: the stock from
+any body, the stock before an operation, Rough and Face, the bore, ways in and the rapid check, the post, the
+documents. Applied in order to the fork as it was before, with `patch -p1`, they give the fork as it is now. The
+step 3 patch also holds a correction to step 2 (a pass that starts behind cut material is fed in from outside the
+stock, not brought down by rapid).
+
+What changed in posted programs, with FreeCAD's default box as stock (the tests' jobs):
+
+- Every file has the new header line. Nothing else changed in nine of the ten golden files.
+- `thread_od_relief.CAM`: the groove's rapids between plunges are at X1.4075, 1 mm over the bar, not X1.9583.
+
+With a round stock nothing changes for a job's first Turn Rough, or a first Turn Finish of the whole contour. What
+changes is what comes after another operation: roughing after facing starts from the faced end, a second roughing
+cuts what the first left, a groove plunges from the stock as it is. A Turn Finish of picked faces starts its way in
+over the stock that is there, not over the part.
+
+Round 6, tried with a copy of `machine-tests/part.py` against the fork before and after: R6A has the same 55 events.
+Its roughing and finishing start 0.020 in nearer, in front of the faced end (Z0.0710, not Z0.0909); three levels
+of rapids move by 0.0002 in, because the bar's radius is now taken from its outline and not from its bounding box;
+and it has the header line `(STOCK AT THE START: X0.900 ACROSS, ITS END AT Z0.020)`. R6B changes only by its header
+line, `X0.850 ACROSS, ITS END AT Z0.000`. The stock in the header has one decimal fewer than a size that is cut.
+
+Now refused, where it was posted before:
+
+- Work in a bore whose hole is in neither the stock nor an earlier operation. A hole made by hand is a stock body
+  with the hole in it, or Radial Min on a Turn Rough in Internal mode.
+- An operation after one that has an error or was never computed.
+- A rapid through material: a thread between two collars on a bar that was not turned, a finishing cut with
+  several millimetres of bar still over where it ends.
+- A job made before this: its operations have no marks. Recompute it.
+
+Not exercised by hand: any of it in FreeCAD's GUI. Offscreen nothing was run either: the panels' code was not
+changed, and the stock guide they show is the same function. Nothing planned from cut stock has been cut in metal.
+
+Found on the way, and fixed:
+
+- A thread in a bore crossed the part's face at the clearance alone; the insert reaches farther than that toward
+  the chuck. It now crosses farther out by the insert's reach (`bore_cut` in `PathTurnThread.py`).
+- Turn Finish retracted at the bounding box's radius, which is inside the corners of a square stock.
 
 ## Never exercised by hand
 
@@ -243,6 +305,21 @@ mouse; Coin lets go of it, tried in pivy. Not tried: a click on a handle without
 panel closed during a drag. The user does not want time spent on it.
 
 ## Things learned the hard way
+
+- **LibLathe's stock engine starts from one convex outline** and holds any shape after that. A move that goes
+  nowhere removes exactly its polygon, so any outline is its bounding box with the outside pieces cut off.
+- **The engine leaves needles** where two cuts meet: cells a ten-millionth of a millimetre thin, as tall as the
+  stock. `Stock` drops cells thinner than 0.0001 mm, or a question about a stretch of Z finds a wall.
+- **A drilled hole ends in a cone.** Roughing a bore from it is refused where the cone is narrower than the tool.
+- **An insert leaves the wall at the end of a cut leaning** by its end clearance. Going straight out, it rubs that
+  wall. The rapid check draws the insert 0.3 mm smaller so as not to count that.
+- **FreeCAD recomputes operations in the order they were made**, not the job's. An operation touched while a
+  recompute runs is taken in the same recompute only if it was made later; otherwise in the next one.
+- **A path saved and opened again comes back rounded.** Cuts are compared within 0.00001 mm, and named, so that a
+  job does not look changed after it is opened.
+- **Tests that finish, groove or thread only** need a stock that is already turned or bored: `turned`,
+  `bore_the_stock` and `solid_bar` in `tests/freecad/jobs.py`. `make_job` bores the stock of a model with a bore.
+- **A number in a refusal follows the user's decimals.** Match it loosely in a test.
 
 - **Importing `tests/fixtures/make_parts.py` rebuilds every fixture.** Set `PARTS=none` in the environment first, as `part.py` does.
 - **Restart FreeCAD after the fork changes.** It reloads the post file on every post but keeps

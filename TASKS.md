@@ -32,6 +32,7 @@ for diameters, faces, tapers and arcs (`turning_baseline.md`).
 | 14 | Left-hand tools, cutting away from the chuck | can start; needs a lathe test of G42 away from the chuck |
 | 15 | Left-hand threads | after R6B in REV and D11 |
 | 23 | G40 after every pass: a machine setting, also in the Post Process dialog, off by default | done |
+| 28 | Stock passed on: every operation starts from what the ones before it leave; any body as stock | built; opened only by script; nothing cut |
 
 Not built: the holder in the checks (the panels say so), grooves in a face, a last roughing pass along
 the contour.
