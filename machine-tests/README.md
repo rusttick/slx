@@ -39,7 +39,8 @@ One part in 4140, set up and posted by the operator in FreeCAD as two files:
 
 1. **R6A:** faced, roughed, finished on picked faces, a groove with the parting tool. The centre of the face, after the new way in.
 2. **R6B:** a thread deeper than 0.050 that stops in material. Its PT4: what follows the THREAD. Air run by handwheel: does
-   the tool clear the thread on its way back? Then where the passes end.
+   the tool clear the thread on its way back? Posted with 16 passes: does the control take them all? Then where the
+   passes end.
 3. **Left-hand threads**, in the air: R6B with the spindle in REV, and **D11**, a thread cut away from the chuck.
 4. **Tapping:** **D14**, opened only, then a TAP event typed in and run in the air.
 

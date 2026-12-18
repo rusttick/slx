@@ -116,6 +116,14 @@ def thread_row(tpi: int) -> str:
     return f"| {tpi} | {minor:.4f} | {depth:.3f} | {minor + 0.1:.3f} | {mark:.3f} | {overrun:.3f} |"
 
 
+PASSES = 16  # the manual allows 1 to 99 (8.7); the control has been seen to take 4 and 8
+
+
+def first_pass(passes: int) -> str:
+    """X of the first pass when the control takes that many of equal volume: for 10 per inch, then 12."""
+    return " or ".join(f"{FACE - (FACE - minor) / math.sqrt(passes):.3f}" for minor in MINORS.values())
+
+
 # The fork's machine settings that an answer goes into, as FreeCAD's machine editor labels them.
 PULL_OUT, PAST_END = SETTINGS = ("Outside threads: pull-out (in)", "Thread passes run past Z END")
 
@@ -157,7 +165,7 @@ Radius **0.45 in** and Height **1.42 in**: 0.02 to face off.
 | Turn Rough | T2 | nothing |
 | Turn Finish | T2 | Faces: the front face, the chamfer, the 0.742, the shoulder, and the 0.850 on both sides of the groove. Not the groove, not the back |
 | Turn Groove | blade | Face: the bottom of the groove |
-| Turn Thread | threading | Face: the 0.742. Thread Size 3/4, Thread Pitch 10 (or 12), class 2A. Spring Passes 1. **Ends In Material on.** Containment, Axial Min **-0.6 in** |
+| Turn Thread | threading | Face: the 0.742. Thread Size 3/4, Thread Pitch 10 (or 12), class 2A. **Passes {PASSES}**, Spring Passes 1. **Ends In Material on.** Containment, Axial Min **-0.6 in** |
 
 Speeds used when this was tried: T2 1000 RPM and 0.005 in/rev, blade 400 RPM and 0.002 in/rev, thread 300 RPM. Use your own
 if you know better. Recompute Turn Rough after adding Turn Groove.
@@ -176,7 +184,7 @@ Copy the number after `CUT TO X` from R6B's header: that is **M**.
 **Home** (REF POSN) well outside the bar in X and in front of it in Z: the tool goes there in a straight line.
 
 1. Open R6B. Expected 4 events: POSITION, POSITION, **THREAD, POSITION**. Is the last one there, with the X of the last G00
-   in the file (1.1362)?
+   in the file (1.1362)? Does the THREAD show # PASSES {PASSES}?
 2. **Save it as PT4** and send the text. It is short, and it answers question 1 better than the screen does.
 3. **No part in the chuck**, Z 0 at least 2 in clear of the jaws. Run it with **TRAKing**: you turn the handwheel and the
    tool creeps through every move except the threading pass itself. On the **last** pass, while the tool goes back toward the
@@ -185,6 +193,8 @@ Copy the number after `CUT TO X` from R6B's header: that is **M**.
    - **0.742 or more:** it clears the thread. Cut it in section 5.
    - **Less**, for instance M + 0.100: it would drag back through the thread. **Do not cut R6B.** Send the X.
    Read X early on the way back as well as near the end, if you can: does it change on the way?
+4. In the same run, **count the passes**: {PASSES + 1} with the spring pass, if it takes all {PASSES}. And read X on the **first**
+   pass: {first_pass(PASSES)} (10 or 12 per inch) with {PASSES} passes, {first_pass(8)} if it took 8.
 
 ## 4. More air runs, no part, Z 0 at least 2 in clear of the jaws
 
@@ -240,8 +250,8 @@ Then R6B, only if it cleared in section 3:
 ```
 bench: blade width=______ depth=______  threading insert TPI=______
 stock turned into a cylinder by itself=_   anything in FreeCAD that was refused or odd: ________________
-R6B: events=__ last event=POSITION/THREAD at X______   M=______   (+ the PT4 text)
-R6B air: X on the way back=______ near the end of it=______   in REV: runs=_ toward_chuck=_ message=________
+R6B: events=__ last event=POSITION/THREAD at X______   # PASSES=__   M=______   (+ the PT4 text)
+R6B air: X on the way back=______ near the end of it=______   passes counted=__ first pass X=______\nR6B in REV: runs=_ toward_chuck=_ message=________
 D11: opens=_ Z_BEGIN=______ Z_END=______ away_from_chuck=_ pulls_out_to_larger_X=_ message=________
 D14: opens=_ events=__ TAP=_ Z_RAPID=______ Z_END=______ PITCH=______ RPM=____
 TAP typed in: asks_more=________ Z_slows=_ at_Z_END=REVERSES/STOPS/KEEPS ON Z_back=FEED/RAPID   (+ the PT4 text)

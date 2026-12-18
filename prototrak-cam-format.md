@@ -69,7 +69,7 @@ Confirmed at the machine:
   S0300 T12` → THREAD, side OUTSIDE (SI1 = outside), pitch 0.125, 1 start.
 - **G138** with `XM` → custom THREAD with that X MINOR, also with an N number. SI0 → INSIDE: passes
   go from XM out to XB and the tool pulls out toward the axis. Outside, a 3/4-20 came out to size, and where it stops in
-  plain bar it fades out with no ring (round 5, metal).
+  plain bar it fades out with no ring (round 5, metal). `NP` is 1–99 by the manual (8.7); 4 and 8 have been seen to run.
 - **A G00 after a thread makes no event** when it goes back to where the G00 before the thread went.
 - **Repeated coordinates may be left out** of G00 and G01 blocks, also beside G41 and G42, and so may a repeated
   G00 or G01.

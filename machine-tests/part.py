@@ -98,7 +98,7 @@ def main(tpi, width=0.125, tip=0.0025):
     groove.Proxy.addBase(groove, body, *faces(body, lambda *at: in_groove(*at) and abs(at[1] - FLOOR / 2) < 1e-6))
     thread.Proxy.addBase(thread, body, *faces(body, lambda *at: abs(at[0] - THREAD / 2) < 1e-6 and at[1] - at[0] < 1e-6))
     thread.Proxy.setThread(thread, "Imperial", IN / tpi, fit="2A")
-    thread.EndsInMaterial, thread.SpringPasses = True, 1
+    thread.EndsInMaterial, thread.SpringPasses, thread.Passes = True, 1, 16
     thread.setExpression("FinalDepth", None)
     thread.FinalDepth = THREAD_END * IN
     for operation in (face, rough, finish, groove, thread):

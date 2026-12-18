@@ -103,8 +103,8 @@ tool, Turn Face, Turn Rough, Turn Groove, Turn Finish, Turn Thread, Post Process
 
 Checks, all passing when last run, from the fork root:
 
-    .venv/bin/pytest                                              489 desk tests
-    <freecadcmd> tests/freecad/run.py                             297 FreeCAD tests
+    .venv/bin/pytest                                              490 desk tests
+    <freecadcmd> tests/freecad/run.py                             306 FreeCAD tests
     <FreeCAD's python> -m unittest tests.simulation.test_turning_profile_engine      5 tests; it needs numpy
     .venv/bin/python -m unittest tests.test_spindle_gui tests.test_spindle_commands \
         tests.simulation.test_seek tests.simulation.test_motion \
@@ -114,7 +114,7 @@ Checks, all passing when last run, from the fork root:
         PathTurnScripts/PathTurnBore.py PathTurnScripts/PathTurnHelp*.py PathTurnScripts/PathTurnCuts.py \
         PathTurnScripts/PathTurnFace*.py PathTurnScripts/PathTurnGroove*.py PathTurnScripts/PathTurnRough.py \
         PathTurnScripts/PathTurnMachine*.py PathTurnScripts/PathTurnStock.py \
-        PathTurnScripts/PathTurnChain.py
+        PathTurnScripts/PathTurnChain.py PathTurnScripts/PathTurnJobGui.py
 
 I never run git. What is committed in either repository is unknown to me; each reply listed the
 files its step left uncommitted.
@@ -178,6 +178,59 @@ Found on the way, and fixed:
 - A thread in a bore crossed the part's face at the clearance alone; the insert reaches farther than that toward
   the chuck. It now crosses farther out by the insert's reach (`bore_cut` in `PathTurnThread.py`).
 - Turn Finish retracted at the bounding box's radius, which is inside the corners of a square stock.
+
+## A new job: its machine, its stock, its editor (built 2026-12-18, not committed)
+
+A job has no machine until one is chosen in its editor, which starts on "(Legacy post-processor)". So a new job
+had FreeCAD's box, on a third tab from the machine. Now, for a job made in FreeCAD's GUI:
+
+- Where one machine is saved on the computer, the job is given it before its stock is made (`only_machine` and
+  `new_job` in `PathTurnStock.py`, hooked on `ObjectJob.setupStock` with the GUI up only, so the tests' jobs are as
+  they were). A mill is chosen as readily as a lathe.
+- A lathe job gets its round stock there and then, with no box first: one whose machine is a lathe, also from a
+  template, or one that can only become a lathe job, because every saved machine is a lathe (`only_lathes`). A
+  stock from a template, or a default stock in FreeCAD's preferences, is left to FreeCAD.
+- The job editor's tab with the machine, Output, comes first, and a job being made opens on it
+  (`PathTurnJobGui.py`). FreeCAD's code names the tabs by number; those numbers still mean the same tabs.
+
+The patch is `downloads/stock-chain-steps/step7_new_job.patch`.
+
+Tried with FreeCAD's GUI off screen and this computer's one machine: a job made as the New Job command makes it has
+the machine and `StockRoundBody`, exactly round the body, and one object named Stock. The editor, set up as for a
+new job, has its tabs as Output, Setup, General, Tools, Workplan, Advanced and opens on Output with the machine
+shown; set up for a job that is not new, it opens on Setup. Not seen: any of it by clicking.
+
+FreeCAD's own preference for a default stock (Preferences, CAM, Job Preferences) offers a cylinder of a typed
+radius and height only, not one that fits the part.
+
+`tests/freecad/run.py` now sets millimetres for its own run (`FreeCAD.Units.setSchema(0)`, not saved): six tests
+read lengths in messages, and failed when the user's units were set to inches.
+
+## Roughing that takes up where another left off (fixed 2026-12-18, not committed)
+
+The user could not rough one stretch of a part and then a second that starts in it: "There is nothing to cut between
+the limits." A roughing that starts part-way along, at its Axial Max, took solid bar to stand in front of its start
+and went down a ramp through it; an insert that cannot ramp had no pass at all, and one that can left material
+behind its start. Since the stock is passed on, what stands there is what the operation before left. `rough` in
+`protolathe/rough.py` now asks the stock (`_ahead`, `_air`): where the nose has air to come down, from the fed
+approach to two nose radii beyond it in front of the cut, the pass is fed straight down there, in front of the
+operation's own limit if need be. Tried with a second roughing that overlaps the first by 3 mm, by 0.5 mm and not at
+all, with the VNMG and the 80 degree insert: nothing is left, and no ridge where they meet.
+
+Started in bar that nothing has cut, it is as before: down a ramp if the insert can, and otherwise refused, now
+with "material stands in front of Axial Max … Move Axial Max forward". Only the nose's own width is asked about:
+an insert whose body reaches forward over material still standing there is not seen.
+
+The patch is `downloads/stock-chain-steps/step8_overlap.patch`. No golden program changed.
+
+## A long thread cut in sections (tried 2026-12-18, nothing built)
+
+The user wants to rough and thread a long thin part an inch at a time. The fork posts it as it is: per section a Turn
+Rough and a Turn Finish with Axial Max and Axial Min, and a Turn Thread on the one thread face with Ends In Material and
+its own Axial Min. Tried headless on an M8 x 1.25, 75 mm long, from the 0.9 bar, in three sections: nothing refused, and
+the three G138 blocks differ in ZE only. Rough and Finish come down up to 2.6 mm in front of their Axial Max, so the
+next section starts 5 mm behind the end of the thread before it. Not known: whether the control puts a second THREAD
+event with the same Z BEGIN and RPM in the groove of the first (manual 11.9 says a re-run does). No test asks yet.
 
 ## Never exercised by hand
 
@@ -278,6 +331,10 @@ Results so far are in `machine-tests/results/round3/notes.md`, `round4/notes.md`
 - R6B, air run by handwheel (TRAKing): how far a pass pulls out. The manual says 0.050 in; D6 fits 0.050 from the pass.
   If so, a thread deeper than that (coarser than about 15 per inch) is dragged through on the way back.
   Then the post must refuse it or find another cycle: now it only warns.
+- R6B, opened and air run: whether the control takes 16 passes. The manual allows 1 to 99 (8.7) and 4 and 8 have been seen.
+  The user cut an M8 with 16 and saw chips like those of 8; with passes of equal volume that is also what 16 would give
+  (the first pass 0.71 as deep, later chips as wide and half as thick). The event's # PASSES, a count and the X of
+  the first pass tell.
 - R6B, cut: whether passes at a plunge angle run past Z END (`thread_infeed_overruns`, assumed true).
 - R6B in REV, and D11, in the air: which way the control can cut a left-hand thread. If REV runs, a cut still has to show
   that the passes fall in one groove.
@@ -305,6 +362,14 @@ mouse; Coin lets go of it, tried in pivy. Not tried: a click on a handle without
 panel closed during a drag. The user does not want time spent on it.
 
 ## Things learned the hard way
+
+- **FreeCAD's job editor names its tabs by number** (`setCurrentIndex(1)`, `tabPageChanged(0)`). To move one, give
+  the form its own `setCurrentIndex` that goes by the page, and translate the number in `tabPageChanged`.
+- **A new job's stock is made in `ObjectJob.setupStock`**, the last step of making it, after a template is read.
+  That step runs for new jobs only.
+- **`FreeCAD.Units.setSchema` lasts for the session** and is not written to the preferences.
+- **The job editor can be built off screen without showing it**: `TaskPanel(job.ViewObject, True)` and
+  `setupUi("Stock")` on a job in a hidden document.
 
 - **LibLathe's stock engine starts from one convex outline** and holds any shape after that. A move that goes
   nowhere removes exactly its polygon, so any outline is its bounding box with the outside pieces cut off.

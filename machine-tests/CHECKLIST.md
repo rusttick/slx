@@ -32,7 +32,7 @@ Radius **0.45 in** and Height **1.42 in**: 0.02 to face off.
 | Turn Rough | T2 | nothing |
 | Turn Finish | T2 | Faces: the front face, the chamfer, the 0.742, the shoulder, and the 0.850 on both sides of the groove. Not the groove, not the back |
 | Turn Groove | blade | Face: the bottom of the groove |
-| Turn Thread | threading | Face: the 0.742. Thread Size 3/4, Thread Pitch 10 (or 12), class 2A. Spring Passes 1. **Ends In Material on.** Containment, Axial Min **-0.6 in** |
+| Turn Thread | threading | Face: the 0.742. Thread Size 3/4, Thread Pitch 10 (or 12), class 2A. **Passes 16**, Spring Passes 1. **Ends In Material on.** Containment, Axial Min **-0.6 in** |
 
 Speeds used when this was tried: T2 1000 RPM and 0.005 in/rev, blade 400 RPM and 0.002 in/rev, thread 300 RPM. Use your own
 if you know better. Recompute Turn Rough after adding Turn Groove.
@@ -51,7 +51,7 @@ Copy the number after `CUT TO X` from R6B's header: that is **M**.
 **Home** (REF POSN) well outside the bar in X and in front of it in Z: the tool goes there in a straight line.
 
 1. Open R6B. Expected 4 events: POSITION, POSITION, **THREAD, POSITION**. Is the last one there, with the X of the last G00
-   in the file (1.1362)?
+   in the file (1.1362)? Does the THREAD show # PASSES 16?
 2. **Save it as PT4** and send the text. It is short, and it answers question 1 better than the screen does.
 3. **No part in the chuck**, Z 0 at least 2 in clear of the jaws. Run it with **TRAKing**: you turn the handwheel and the
    tool creeps through every move except the threading pass itself. On the **last** pass, while the tool goes back toward the
@@ -60,6 +60,8 @@ Copy the number after `CUT TO X` from R6B's header: that is **M**.
    - **0.742 or more:** it clears the thread. Cut it in section 5.
    - **Less**, for instance M + 0.100: it would drag back through the thread. **Do not cut R6B.** Send the X.
    Read X early on the way back as well as near the end, if you can: does it change on the way?
+4. In the same run, **count the passes**: 17 with the spring pass, if it takes all 16. And read X on the **first**
+   pass: 0.706 or 0.713 (10 or 12 per inch) with 16 passes, 0.691 or 0.700 if it took 8.
 
 ## 4. More air runs, no part, Z 0 at least 2 in clear of the jaws
 
@@ -139,8 +141,9 @@ Then R6B, only if it cleared in section 3:
 ```
 bench: blade width=______ depth=______  threading insert TPI=______
 stock turned into a cylinder by itself=_   anything in FreeCAD that was refused or odd: ________________
-R6B: events=__ last event=POSITION/THREAD at X______   M=______   (+ the PT4 text)
-R6B air: X on the way back=______ near the end of it=______   in REV: runs=_ toward_chuck=_ message=________
+R6B: events=__ last event=POSITION/THREAD at X______   # PASSES=__   M=______   (+ the PT4 text)
+R6B air: X on the way back=______ near the end of it=______   passes counted=__ first pass X=______
+R6B in REV: runs=_ toward_chuck=_ message=________
 D11: opens=_ Z_BEGIN=______ Z_END=______ away_from_chuck=_ pulls_out_to_larger_X=_ message=________
 D14: opens=_ events=__ TAP=_ Z_RAPID=______ Z_END=______ PITCH=______ RPM=____
 TAP typed in: asks_more=________ Z_slows=_ at_Z_END=REVERSES/STOPS/KEEPS ON Z_back=FEED/RAPID   (+ the PT4 text)
