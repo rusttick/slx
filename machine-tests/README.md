@@ -35,7 +35,9 @@ in material. Results: `results/round5/`. They answer D12, D13 and D4's ring or f
 
 ## Round 6 (current)
 
-One part in 4140, set up and posted by the operator in FreeCAD as two files:
+First, with nothing cut: the long thread the operator cut by hand on 2026-12-18 and the threading tool, measured at
+the bench, and the control's tool types read off its screen. Then one part in 4140, set up and posted by the operator
+in FreeCAD as two files:
 
 1. **R6A:** faced, roughed, finished on picked faces, a groove with the parting tool. The centre of the face, after the new way in.
 2. **R6B:** a thread deeper than 0.050 that stops in material. Its PT4: what follows the THREAD. Air run by handwheel: does

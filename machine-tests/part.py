@@ -34,7 +34,8 @@ BAR, FACING = 0.9, 0.02
 THREAD, LARGE, FLOOR = 0.742, 0.85, 0.65  # diameters
 CHAMFER, SHOULDER, BACK = 0.06, -0.9, -1.4
 GROOVE = (-1.05, -1.3)
-THREAD_END = -0.6
+AXIAL_MIN = -0.7  # how far the threading tool may go: 0.2 in front of the shoulder
+TOOTH = 0.11  # the threading insert's width, as the operator measured it
 
 PROFILE = [(0, 0), (THREAD / 2 - CHAMFER, 0), (THREAD / 2, -CHAMFER), (THREAD / 2, SHOULDER), (LARGE / 2, SHOULDER),
            (LARGE / 2, GROOVE[0]), (FLOOR / 2, GROOVE[0]), (FLOOR / 2, GROOVE[1]), (LARGE / 2, GROOVE[1]),
@@ -70,7 +71,7 @@ def post(job, operations):
     return text.replace("\r\n", "\n")
 
 
-def main(tpi, width=0.125, tip=0.0025):
+def main(tpi, width=0.0866, tip=0.0025):
     document = FreeCAD.getDocument("round6_part") if "round6_part" in FreeCAD.listDocuments() else build()
     job = PathJob.Create("Job", [document.Body], None)
     job.Machine = MACHINE
@@ -78,7 +79,7 @@ def main(tpi, width=0.125, tip=0.0025):
     PathTurnStock.give_round_stock(job)
     job.Stock.Radius, job.Stock.Height = BAR / 2 * IN, (FACING - BACK) * IN
     blade = add_tool(job, bit="grooving", number=4, Width=width * IN)
-    threading = add_tool(job, bit="threading", number=3, TipRadius=tip * IN)
+    threading = add_tool(job, bit="threading", number=3, TipRadius=tip * IN, Width=TOOTH * IN)
     document.recompute()
     body = job.Model.Group[0]
 
@@ -98,9 +99,9 @@ def main(tpi, width=0.125, tip=0.0025):
     groove.Proxy.addBase(groove, body, *faces(body, lambda *at: in_groove(*at) and abs(at[1] - FLOOR / 2) < 1e-6))
     thread.Proxy.addBase(thread, body, *faces(body, lambda *at: abs(at[0] - THREAD / 2) < 1e-6 and at[1] - at[0] < 1e-6))
     thread.Proxy.setThread(thread, "Imperial", IN / tpi, fit="2A")
-    thread.EndsInMaterial, thread.SpringPasses, thread.Passes = True, 1, 16
+    thread.SpringPasses, thread.Passes = 1, 16
     thread.setExpression("FinalDepth", None)
-    thread.FinalDepth = THREAD_END * IN
+    thread.FinalDepth = AXIAL_MIN * IN
     for operation in (face, rough, finish, groove, thread):
         operation.Proxy.execute(operation)
         if hasattr(operation, "NotReached"):

@@ -1,4 +1,4 @@
-# Working notes (state on 2026-12-17)
+# Working notes (state on 2026-12-19)
 
 For picking the work up. The design is `../TurningAddon/SLX.md`; the manual steps are
 `../TurningAddon/INSTALL.md`. This file holds what neither of those says.
@@ -6,7 +6,7 @@ For picking the work up. The design is `../TurningAddon/SLX.md`; the manual step
 ## Where things stand
 
 The fork can take a turned PartDesign body to a `.CAM` program from FreeCAD's GUI: job, turning
-tool, Turn Face, Turn Rough, Turn Groove, Turn Finish, Turn Thread, Post Process. Done and tested:
+tool, Turn Face, Turn Rough, Turn Groove, Turn Finish, Turn Thread, Turn Long Thread, Post Process. Done and tested:
 
 - `protolathe/` core: contour, arcs (120° limit, short-segment merge), rounding, clip, offset,
   profile, threads (G137), cam writer, converter model, machine profile.
@@ -60,6 +60,11 @@ tool, Turn Face, Turn Rough, Turn Groove, Turn Finish, Turn Thread, Post Process
 - Post processor `prototrak`, machine definition, VNMG-in-MVJNR tool preset, 35° insert shape.
 - WNMG-in-MWLNR tool preset and the trigon insert shape, `Iso_W`. The preset is a 080408 (1/2 in
   circle, 0.8 mm nose).
+- Left-hand presets, VNMG-in-MVJNL (Rotation 110.5°) and WNMG-in-MWLNL (135°): the right-hand ones in a mirror,
+  180° less their Rotation. They are tools only. Turn Finish refuses one ("cannot reach the contour … Check the
+  tool's rotation"). Turn Rough does not always: on `c2_profile` it planned passes toward the chuck with the
+  left-hand VNMG, 62 commands and no warning, and refused the WNMG for a rapid through material. Nothing in the
+  fork knows a tool's hand.
 - A turning tool's Tool Controller has one editor (`PathTurnControllerGui.py`), opened from the job
   tree, the job editor or an operation's Tool tab. It shows only the fields its operations use and
   writes on OK. The Tool tab picks a Tool Controller, shows its settings and warnings, and can copy
@@ -103,9 +108,9 @@ tool, Turn Face, Turn Rough, Turn Groove, Turn Finish, Turn Thread, Post Process
 
 Checks, all passing when last run, from the fork root:
 
-    .venv/bin/pytest                                              490 desk tests
-    <freecadcmd> tests/freecad/run.py                             306 FreeCAD tests
-    <FreeCAD's python> -m unittest tests.simulation.test_turning_profile_engine      5 tests; it needs numpy
+    .venv/bin/pytest                                              505 desk tests
+    <freecadcmd> tests/freecad/run.py                             330 FreeCAD tests
+    <FreeCAD's python> -m unittest tests.simulation.test_turning_profile_engine      6 tests; it needs numpy
     .venv/bin/python -m unittest tests.test_spindle_gui tests.test_spindle_commands \
         tests.simulation.test_seek tests.simulation.test_motion \
         tests.test_toolbit_shape_compat tests.test_tool_library_adapter      105 upstream tests
@@ -114,17 +119,38 @@ Checks, all passing when last run, from the fork root:
         PathTurnScripts/PathTurnBore.py PathTurnScripts/PathTurnHelp*.py PathTurnScripts/PathTurnCuts.py \
         PathTurnScripts/PathTurnFace*.py PathTurnScripts/PathTurnGroove*.py PathTurnScripts/PathTurnRough.py \
         PathTurnScripts/PathTurnMachine*.py PathTurnScripts/PathTurnStock.py \
-        PathTurnScripts/PathTurnChain.py PathTurnScripts/PathTurnJobGui.py
+        PathTurnScripts/PathTurnChain.py PathTurnScripts/PathTurnJobGui.py PathTurnScripts/PathTurnLongThread*.py
 
 I never run git. What is committed in either repository is unknown to me; each reply listed the
 files its step left uncommitted.
 
 ## Refactor and FreeCAD versions
 
-`mid-development-architecture-review.md` is the review and the plan: target layers, order of work, and stable FreeCAD
-beside the weekly builds. The refactor waits until the user has finished testing; its section 7 has decisions for the
-user. Nothing of it is built, stage 0 included. Until the post checks for it, a job must be recomputed after a change
-in the machine editor: the post writes the old program without a warning.
+The architecture is `doc/design2.md` in the fork and the order of work `doc/plan2.md`: guard rails (A), the tool
+as insert and holder with a maximum depth of cut (B), the frame (C), the chuck as a revolved body with its front on
+the stock's back end (D), left-hand tools (E), the live centre as a revolved body the user copies and changes (F), one program (G),
+layers (H), peck drilling (I, any time after B). Nothing of it is built. The first step is A1, a refusal of left-hand inserts. B1 is research: a holder
+and a depth of cut for each of the 22 shipped tools, which wants the codes off the user's holders and bar. Decided by
+the user on 2026-12-19: a tool with no maximum depth of cut is refused; the chuck is at the stock's back end, no
+stick-out number; it is a revolved body like the centre, shipped as a cylinder 16 in across and 6 in long, and every
+lathe job has one; the centre comes after left-hand tools; nothing old is kept working: no old stored format, class path or
+property name is held for saved documents, and Profile and Chamfer go in step A10. Drilling: the user has one
+Morse taper holder with a drill chuck and hundreds of drills. Written into the design as my recommendation, not yet
+confirmed by the user: one drill model in the library; diameter, point angle, flute length and stick-out on each
+drill's own Tool Controller, typed in the operation's Tool tab; the hole and its pecks on the operation; pecks posted
+as moves, since the control's peck style (variable, fixed, chip break) is set at the lathe and not by the file. `mid-development-architecture-review.md` holds what was found in the code and
+everything about stable FreeCAD beside the weekly builds (its section 5); where its order of work differs, plan2.md
+counts. Until A2 is built, a job must be recomputed after a change in the machine editor: the post writes the old
+program without a warning.
+
+## Left-hand tools: how one is set at the lathe
+
+The user will set a left-hand tool as the mirror image of a right-hand one: its tailstock side touched on a surface
+that faces the chuck, such as a block held flat against the faced end. The addon never uses the touched point; the
+control must know the nose is on that side. If the control has no left-hand tool type, Z entered as minus twice the
+nose radius should make up for it: worked out on paper, not run. The lathe's manual (10.2) shows SET X and SET Z in a
+picture for each of the 13 tool types and names only type 1, the right-hand turn/face tool; 10.2.1 says to cut a
+test part and correct with X MOD and Z MOD. Other controls do the same with a tip direction number (Haas, LinuxCNC).
 
 ## Stock passed from operation to operation (TASKS.md 28, built 2026-12-17, not committed)
 
@@ -223,14 +249,77 @@ an insert whose body reaches forward over material still standing there is not s
 
 The patch is `downloads/stock-chain-steps/step8_overlap.patch`. No golden program changed.
 
-## A long thread cut in sections (tried 2026-12-18, nothing built)
+## Built on 2026-12-18 (not committed)
 
-The user wants to rough and thread a long thin part an inch at a time. The fork posts it as it is: per section a Turn
-Rough and a Turn Finish with Axial Max and Axial Min, and a Turn Thread on the one thread face with Ends In Material and
-its own Axial Min. Tried headless on an M8 x 1.25, 75 mm long, from the 0.9 bar, in three sections: nothing refused, and
-the three G138 blocks differ in ZE only. Rough and Finish come down up to 2.6 mm in front of their Axial Max, so the
-next section starts 5 mm behind the end of the thread before it. Not known: whether the control puts a second THREAD
-event with the same Z BEGIN and RPM in the groove of the first (manual 11.9 says a re-run does). No test asks yet.
+Ten patches in `downloads/stock-chain-steps/`, each on top of the one before, as `patch -p1` from the fork's root.
+A patch holds no binary file: the laydown shape is beside them as `step16_Threading_Laydown.fcstd`, and
+`freecadcmd Tools/make_shapes.py` with `SHAPES="Threading_Laydown"` makes it again.
+
+| Patch | What |
+|---|---|
+| `step9_display` | A turning path is drawn from its own first move, not from X0 Z0. No "not post-processed" note in the Post Process dialog, for every job |
+| `step10_tools` | Presets: A2 cut-off 2.2 mm, NTK3R threading |
+| `step11_standing_stock` | A thread refused where stock stands in its way. Replaced by step 15's one check |
+| `step12_long_thread` | Turn Long Thread |
+| `step13_laydown_shape` | The laydown threading insert shape and four 16ER presets |
+| `step14_shouldered_outlines` | The stock, the rapid check and the stock guide cut with any tool outline, as its convex pieces |
+| `step15_thread_rule` | Turn Thread and Turn Long Thread from their limits alone |
+| `step16_insert_checks_and_simulator` | A full profile's pitch, the insert against the thread, both simulator engines with any outline. Also a correction to step 14's `convex_pieces` (corners in one line) |
+| `step17_documents` | INSTALL.md, README.md, SLX.md for all of it |
+| `step18_header_lines` | The header says how to zero a threading tool once, and how far it goes for each thread |
+
+**Where a thread ends** (SLX.md §6 has it all; `PathTurnThread.py`):
+
+- The Thread Face tab takes several faces. The thread is cut on the largest cylinder among them (`faces`), in a bore
+  on the smallest; the others stretch the limits.
+- Axial Max and Axial Min are the front and the back of the selection until typed (`face_depths`, `limits`). Axial
+  Min is how far the tool may go. A shoulder standing at the back: 0.1 mm in front of it. A through bore: the tip
+  runs out by RunOut.
+- The tip is sent to Axial Min plus the tool's `reach` toward the chuck plus the run-on the machine setting allows
+  (`past_tip`, `stroke`). It starts the run-in in front of Axial Max.
+- One check, `_check_way`: nothing above the thread face between Axial Min and the start, in the part (`standing`)
+  or in the stock (`rises`, 0.5 mm). Then LibLathe's sweep of the insert, free to cut up to Axial Min (`_passes`).
+- No Ends In Material, no relief looked for. `ends_in_material` only words the header and the panel.
+- The post takes Z BEGIN and Z END from `stroke`, and writes how to zero the tool and how far it goes.
+
+**Threading tools:**
+
+- The tip is the reference. The reach comes from the shape: half the Width of the plain tooth, PDX of a laydown
+  insert. The user touches the tool's chuck side on the face of the stock and enters Z = +reach at the control;
+  the header gives the number. Until 2026-12-18 they entered 0, so every thread they cut ended and started one
+  reach farther from the chuck than its file said.
+- `tooth_height`: a thread deeper than the tooth is tall is refused, also for the plain triangle, whose top is its
+  end. A laydown insert with FullProfilePitch cuts that pitch only; the panel and header say what major diameter
+  its shoulders leave.
+- The laydown shape (`build_laydown` in `Tools/make_shapes.py`): PDX, PDY and RE are Tungaloy's (TungThread
+  catalogue, pages E010 and E016). ToothHeight is in no catalogue: where the flank meets the side face for a
+  partial profile, the thread's depth for a full one. The tailstock side is the triangle's own edge, which stands
+  nearer the part than the ground insert does.
+- Not found: a drawing of Kennametal's Top Notch inserts (the NTK3R on order). Distributors' listings disagree.
+
+**Tool outlines with shoulders:** `convex_pieces` in `protolathe/stock.py`; `tool_pieces` in
+`PathTurnStockPreview.py` cuts with one piece after the other along the same move, and for the rapid check
+shrinks each on the sides that are the outline's own. A convex outline is its own one piece and takes the code it
+always took. The simulator's engines do the same (`pieces`).
+
+**Turn Long Thread** (`PathTurnLongThread.py`, panel in `PathTurnLongThreadGui.py`): the operation is the last
+thread; its steps are Turn Rough, Turn Finish and Turn Thread operations it keeps in the job before itself (`sync`),
+and it refuses to run while they differ from its settings. A partial thread's Axial Min is its section's end plus
+the corner the turning inserts leave (`corner`). What it posts for an M8 x 1.25 bolt in three sections, by the rule
+of step 12, is `long_thread_example.CAM`; `threading_insert_shapes.png` shows the insert outlines.
+
+**From the user, 2026-12-18:**
+
+- A long thread in sections works on the lathe: cut with the build of 2026-12-17, the operations set up by hand,
+  every thread in the groove of the one before across the tool changes. Not measured yet. It took long to set up.
+- Ends In Material worked in every use.
+- Notes are to be discussed before anything is built from them.
+- Round 6 has not been run. The sheet is for the build above: bench questions first, R6A and R6B posted with the
+  Post Process dialog's ticks, the threading ToolBit's Width from the measured tool, Z set to +reach, Axial Min
+  -0.7 on the thread.
+
+Not built: a shape for the user's own threading insert (waits for section 1 of the sheet), left-hand tools and
+their touch-off, internal and left-hand laydown presets, an operation for a form tool, knurling (TASKS.md 33).
 
 ## Never exercised by hand
 
@@ -257,6 +346,16 @@ Verified only headless or with FreeCAD's GUI run offscreen:
 - The Tool tab and the Tool Controller editor, by clicking. Offscreen they work, Cancel, undo and a
   tool number in use included.
 - Create ToolBit and Add to job in the Turning Tool Library, by me. The user did both.
+- Turn Long Thread, by clicking. Offscreen its panel works: the fields, the two tool lists, the line that says where
+  the sections end, the steps made and made again as Section length changes, a refusal shown in the panel, the steps
+  under the operation in the tree and deleted with it. Not seen: Cancel, undo, a document saved and opened again.
+- Turn Thread's Thread Face tab with several faces, by clicking. Offscreen: its three buttons and their tooltips, no
+  Ends In Material box, the line that says how far the tool goes. Selecting from Python does not go through the
+  selection filter.
+- The laydown inserts in the Turning Tool Library's dialog, and a shouldered tool in the simulator's view. The
+  engine's own test cuts with one.
+- The path without its line from the origin, and the Post Process dialog without its note. Offscreen the view's
+  points and the dialog's rows are right.
 
 ## For the Windows 11 install test
 
@@ -284,7 +383,20 @@ plan's step 1, which changes no output. Its open decisions (section 7) are the u
 - `design.md` reappeared in this repository after it was moved to the fork as `SLX.md`. It is
   the older text. Delete it, or keep it?
 - This repository's README still names the GitHub account in two places.
-- Insert codes and holder codes of the tools actually used, for presets and fixtures.
+- The turning tools' codes, taken until the user reads them off the holders and boxes: VNMG 16 04 08 (VNMG 332; the
+  0.8 mm nose is measured on T2) in MVJNR and MVJNL, WNMG 08 04 08 (WNMG 432; nothing measured) in MWLNR and MWLNL.
+  The user has right-hand and left-hand holders for both inserts, bought as sets. Not known: that the holders are
+  styles J and L, the shanks, the WNMG's size and nose.
+- Insert and holder codes still missing: the threading insert in use (about 0.11 in wide,
+  0.125 in deep, 60 degrees, tip radius 0.002 to 0.003 in). Known: parting blade Kennametal A3SSR-1204-13 with A2
+  insert A2022N00CM02 (2.2 mm wide, 0.2 mm corners); threading insert on order NTK3R KCU25B (tip radius 0.075 mm, 10
+  to 44 threads per inch).
+- The parting blade's reach: the preset says 13 mm, from the "-13" of its code. Not found in a catalogue.
+- The threading tool on its chuck side: how far from the tip's centre to the flat that is touched, and whether that
+  flat is the insert's or the holder's (section 1 of the sheet). The ToolBit's Width must be twice that, or the tool
+  needs a shape of its own.
+- Is the Width of the user's threading ToolBit still the bundled 8 mm?
+- Knurling by cutting (TASKS.md 33): which patterns, and with which tool?
 - The boring and internal threading bars: insert codes, smallest bores, tip radius. A 1-8 2B needs a
   tip of 0.0105 in or less.
 - Is 1 mm the right fed approach for roughing? It is a machine setting.
@@ -305,7 +417,8 @@ Turn Finish so that the front face is left alone, and use no Turn Face.
 0. The holder in the checks, a pass along the contour after roughing (tapers and arcs are left in steps now).
    The user also asks for: left-hand tools, cutting away from the chuck, for Rough and Finish (the planner on the part turned end
    for end; the tip is on the +Z side, so the radius check and the tool type differ; needs a lathe test of the
-   compensation); left-hand threads. Two ways. Spindle in REV, cut toward the chuck by a left-hand tool
+   compensation; the tools are at hand and have presets; first a refusal, since Turn Rough now takes one toward
+   the chuck); left-hand threads. Two ways. Spindle in REV, cut toward the chuck by a left-hand tool
    upside down: the path, the checks and Ends In Material stay as they are; waits for R6B in REV. Or spindle forward, cut
    from the chuck end: waits for D11, and needs a relief at the chuck end to start in. The first if the control runs it.
    The operator's key sets the direction (manual 4.12), not the file, so a file for REV needs a stop that says so.
@@ -340,6 +453,10 @@ Results so far are in `machine-tests/results/round3/notes.md`, `round4/notes.md`
   that the passes fall in one groove.
 - D14, opened: whether G84 makes a TAP event. A TAP event typed in, run in the air and saved as PT4: whether its feed
   follows the spindle, who reverses the spindle, and its record in the file.
+- Section 1 of the sheet, at the bench: the long thread the user cut by hand on 2026-12-18. Where its last
+  thread ends against its Z END, and whether the groove is wider in the first section than in the last.
+- Section 1: the threading tool's flat-to-tip distance, tooth width and height. Section 2: the control's 13 tool types,
+  and where its pictures put SET Z for a threading tool and a left-hand tool.
 - In no file: a bore (G42 toward the chuck) and an inside thread, see A above. Whether the end of a thread pass takes a time or a
   part of a turn: cut R6B again at half the RPM and compare the fades.
 
@@ -362,6 +479,22 @@ mouse; Coin lets go of it, tried in pivy. Not tried: a click on a handle without
 panel closed during a drag. The user does not want time spent on it.
 
 ## Things learned the hard way
+
+- **FreeCAD's path view starts every path at its StartPosition**, a view property, X0 Y0 Z0. The Python view
+  provider's `updateData` runs before the view redraws, so setting it there for "Path" is in time.
+- **A Python view provider is attached only once it has a Proxy.** Before that its scene graph is empty.
+- **Roughing stops with the insert's tip at Axial Min; finishing stops its nose's centre there**, one nose radius
+  farther. In bar that still stands, a Turn Finish to the same depth as the Turn Rough before it cuts into the bar
+  and is refused for its way out.
+- **A rapid cuts nothing in the stock model.** What a finishing cut's way out shaves off stays there: the 0.25 mm
+  that roughing left on a shoulder, above the shoulder's top.
+- **`Stock.outer` over a stretch counts a cell that only touches its end**: just in front of a wall it gives the
+  wall's height. `rises` asks a millionth inside.
+- **A new operation takes the tool of the one before it in the job**, so one made from code needs its Tool
+  Controller set afterwards. `Create` adds to `FreeCAD.ActiveDocument` unless it is given the object.
+- **An operation that owns others**: a link list to them makes FreeCAD compute them first, `claimChildren` on the
+  view provider shows them under it, and they stay in the job's Operations too, where the stock chain and the post
+  find them.
 
 - **FreeCAD's job editor names its tabs by number** (`setCurrentIndex(1)`, `tabPageChanged(0)`). To move one, give
   the form its own `setCurrentIndex` that goes by the page, and translate the number in `tabPageChanged`.
