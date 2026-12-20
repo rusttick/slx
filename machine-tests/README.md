@@ -1,24 +1,35 @@
 # Machine tests
 
-Each round is one visit to the lathe. It answers a few questions with short text replies, and every answer becomes
-a desk test later.
+A machine test takes **G-code to the lathe** and brings back **a PT4 or a measured part**. It asks what the control
+does with a program. It does not ask how a model and a job become that program: that is the addon's own business, and
+its tests are in the fork.
+
+Each round is one visit to the lathe. What comes back for a test is the G-code as it was run, the PT4 if the test asks
+for one (five events or fewer), and the measurements, as short text. Every answer becomes a desk test later.
 
 A test is called by what it settles: **Deep thread**, **Tool types**, **Pecks as moves**. A file that goes to the
 control has a name of 8 letters or fewer. The steps a test releases are named as `plan2.md` in the fork names them.
 
-- `part.py`, `test_part.FCStd`: the part the operator sets up in FreeCAD, and a trial of the operations the
-  checklist asks for.
+- `turned_part.FCStd`: the FreeCAD file for the tests that the addon posts: the part, its job, a round stock, the
+  tools and the operations, computed and ready to post. Its sketch is fully constrained. The operator fits the sketch
+  and the stock to the bar that is at hand, sets the tools, recomputes and posts.
+- `part.py`, `part.sh`, `sizes.py`: what makes that file. `part.sh` runs `part.py` in FreeCAD's GUI off screen, since a
+  job made without the GUI has no editors when it is opened. It writes the file only if the sketch is fully
+  constrained and the job computes and posts, opens it again, and tries it on a smaller and a larger bar. `sizes.py`
+  holds the part's sizes for it and for the sheet.
 - `generate.py`: makes the checklist and the programs with `<VARIABLES>` to fill in. Edit it and re-run; don't edit
-  the outputs. It also holds a small model of the converter (which blocks become events), checked against rounds 1–5.
+  the outputs. It gives no number that a posted file would hold: the sheet says where in the file to read it. It also
+  holds a small model of the converter (which blocks become events), used for the event counts it expects.
 - `usb/`: programs to fill in, then copy into the USB folder `lathe-tests`.
-- `CHECKLIST.md`: the printable run sheet. It opens with the round's tests and what each settles, and ends in the
-  reply template. It says which answers go straight into the addon's machine settings; `generate.py` checks that the
-  fork still calls them that.
-- `posted.py`, `posted/`: two programs posted by the fork itself for an earlier round, a whole stud (`STUD`) and a
-  profile with arcs (`ARCPROF`). Both are from before G40 after every pass was off; run `posted.py` again before
-  using one.
+- `CHECKLIST.md`: the printable run sheet. It opens with the round's tests, what each settles and what to send back,
+  lists the measurements of each cut by name, and ends in the reply template. It says which answers go straight into
+  the addon's machine settings; `generate.py` checks that the fork still calls them that.
 - `results/roundN/`: what came back, with `notes.md`. Files there keep the names they were run under; each
   `notes.md` says what a file was.
+
+A program that was cut and measured to size becomes a golden file in the fork, at the desk: a job there is made to
+post exactly that program, and from then on the fork must keep posting it. `NOTES.md` lists the golden files that wait
+for a test.
 
 ## This round: round 6
 

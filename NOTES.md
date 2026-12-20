@@ -1,4 +1,4 @@
-# Working notes (state on 2026-12-19)
+# Working notes (state on 2026-12-20)
 
 For picking the work up. The design is `../TurningAddon/SLX.md`; the manual steps are
 `../TurningAddon/INSTALL.md`. This file holds what neither of those says.
@@ -426,10 +426,22 @@ plan's step 1, which changes no output. Its open decisions (section 7) are the u
 Nothing in the fork is half done.
 
 - **Round 6** is with the user (`machine-tests/CHECKLIST.md`). Its tests are named for what they settle, and the sheet opens with
-  the list; `machine-tests/README.md` says which step of plan2.md each releases, and which tests wait. What FreeCAD can post the
-  user sets up and posts; the checklist names the operations, on the part `machine-tests/part.py` builds and tries
-  (`test_part.FCStd`). Programs written by hand have `<VARIABLES>` to fill in. The user can paste posted files and PT4 text back.
-  Still owed by the user: stock dimensions and a tool list, for **a bore and an inside thread**. Do not write those tests before.
+  the list; `machine-tests/README.md` says which step of plan2.md each releases, and which tests wait. Programs written by hand
+  have `<VARIABLES>` to fill in. Still owed by the user: stock dimensions and a tool list, for **a bore and an inside thread**.
+  Do not write those tests before.
+- **What a machine test is** (user, 2026-12-20): G-code to the lathe, a PT4 or a measured part back. It does not test how a
+  model and a job become the G-code, and nothing but FreeCAD is run at work. The user pulls both repositories there (Windows)
+  before a session, finds a bar in the scrap bin, larger or smaller than planned and of unknown annealed steel, touches off the
+  tools, and only then fits the job and posts. Back come, typed by hand: the G-code as run, a PT4 where asked (five events or
+  fewer), the measurements, and a few words on what was changed. Never a FreeCAD file. They measure with height and drop
+  gauges on surface plates and an optical comparator; the sheet names each measurement.
+- **The job file**: `machine-tests/turned_part.FCStd` holds the part, the job, a round stock, T2, T4 and T3 and the five
+  operations, computed. `machine-tests/part.sh` makes it (`part.py` in FreeCAD's GUI off screen; sizes in `sizes.py`) and tries
+  it: opened again it posts the same two files, and with a 0.625 and a 1.25 bar typed into the sketch and the stock every
+  operation computes, posts and keeps its faces. Its sketch is fully constrained, nine named dimensions, diameters as radii.
+  Not seen: the file opened by clicking. The sheet asks. Every later test that the addon posts gets such a file.
+- The sheet gives no number that a posted file would hold (the thread's XM, ZE, the last G00): the user changes the part, so
+  it says where in the file to read each one.
 - Added to the sheet on 2026-12-20, not seen by the user at the lathe yet: Holder codes, Tool change watched, every peck type
   run the same way, and three air runs "if there is time": Drill cycle, deeper hole (`DRILDEEP`), Pecks as moves (`PECKMOVE`),
   Left-hand tool in the air (`LEFTAIR`). The expected DRO numbers of the last are worked out on paper from round 3's reading
@@ -459,6 +471,45 @@ Turn Finish so that the front face is left alone, and use no Turn Face.
 
 Cut to size so far: a diameter, a face, 45 and 30 degree tapers (round 4), a shoulder, arcs both ways, a 3/4-20 2A thread that
 fades out in material (round 5). Bores, grooves, inside threads and threads deeper than 0.035 have not been cut. The first of each kind is a test cut.
+
+## Golden files
+
+A golden file is a posted program kept in the fork, which a test must reproduce byte for byte: 10 in
+`tests/freecad/golden`, 2 in `tests/protolathe/golden`. `thread_od_relief.CAM` is a Turn Groove alone, whatever
+design2.md's table says. None exists for Turn Face, roughing a bore, a groove in a bore, Turn Long Thread, Part-off,
+Drill, or a part with more than two operations. `c2_profile_tip.CAM` is for a control where G40 follows the tip; this
+lathe's case, the nose centre's path, has none, and plan2.md's left-hand fallback rests on it.
+
+**From a cut program to a golden file**, at the desk, when a test comes back measured to size: copy the G-code as run into
+the fork's `tests/protolathe/machine/`, as rounds 2 and 3 are (round 5's SHOULDER, ARCS and THREAD are not there yet);
+rebuild the part from it (a posted file holds the sizes that are cut, and its header the stock and the tools) as a fixture;
+make a job that posts those blocks exactly. Blocks are held to the cut file; header comments are an ordinary golden file,
+changed after a review. The user agreed to that split on 2026-12-20. Such a file is not rewritten by `UPDATE_GOLDEN`: if
+the fork stops posting it, the code is fixed or the part is cut again.
+
+Golden files that wait for a lathe test:
+
+| Golden file | Waits for |
+|---|---|
+| Turn Face alone; a square groove with the blade; the turned part as cut (face, rough, finish on faces, groove) | **Turned part** |
+| The deep thread. The five thread files there are change too if passes stop at Z END, the pull-out is another number or the way out of a thread changes | **Deep thread** |
+| Turn Long Thread | **Long thread, measured** |
+| Threads with the user's own tool: the header's zero line is for the bundled tooth | **Threading tool, measured** |
+| Part-off with the real blade's reach | **Parting blade depth** |
+| Turn Rough and Turn Finish, left-hand, on a mirrored fixture; the header's line for setting the tool | **Tool types**, **Left-hand tool in the air**, **Left-hand back shoulder** |
+| A hole as moves, blind and through; its header lines | **Pecks as moves**, **Tool change watched** |
+| A hole as the control's cycle, one file a choice | **Drill cycle, each peck type**, **Drill cycle from G130, opened** |
+| Tapping; left-hand threads | **Tap cycle opened**, **Tap event typed in**; **Left-hand thread by REV**, **Thread away from the chuck** |
+| `bushing_bore.CAM` and `thread_id.CAM` held as cut | **First bore**, **First inside thread** (not written yet) |
+
+Could be made today, proposed and not decided: roughing a bore and a groove in a bore (both guard The frame), Part-off,
+a finish as the nose centre's path, a whole stud on `thread_od` (face, rough, groove, finish, thread; three tools). No
+Drill file: Turn Peck Drill replaces the operation.
+
+Proposed for the fork's tests, not decided: one `golden()` helper and one folder (there are two, with different rules),
+`UPDATE_GOLDEN` taking a file's name; each file graded desk, opened, air or metal; one `post()` helper for the four lines
+that 17 test files repeat; golden jobs with a round bar, the real presets and a roughing before the finish (audit.md's
+fixture step), before files are added; files named for what they guard.
 
 ## Machine tests still owed
 
@@ -546,6 +597,16 @@ panel closed during a drag. The user does not want time spent on it.
 - **A number in a refusal follows the user's decimals.** Match it loosely in a test.
 
 - **Importing `tests/fixtures/make_parts.py` rebuilds every fixture.** Set `PARTS=none` in the environment first, as `part.py` does.
+- **A job made without the GUI has no editors when it is opened in it**: job, Tool Controllers and operations cannot be
+  opened. Make it with the GUI up: `Path.Main.Gui.Job.Create(bodies, openTaskPanel=False)`, `ControllerGui.ViewProvider(vobj)`
+  for a Tool Controller, and `vobj.Proxy = PathOpGui.ViewProvider(vobj, <its Gui module>.Command.res)` for an operation; that
+  last class does not set itself as the proxy. `machine-tests/part.py` does all three.
+- **FreeCAD asks whether to save a changed document when its window closes**, in a dialog nobody sees off screen. Close
+  every document first.
+- **Every job is given a 5 mm endmill.** `remove_tool` in `machine-tests/part.py` takes it out with all it is drawn from.
+- **One document recompute is enough** after the sketch or the stock changes: every operation follows, picked faces
+  included, and a post before it is refused.
+- **A sketch dimension across the axis of a revolved profile is a radius.** FreeCAD's dimension box takes `0.742 in / 2`.
 - **Restart FreeCAD after the fork changes.** It reloads the post file on every post but keeps
   imported modules, and a half-updated addon fails oddly.
 - **FreeCAD's GUI can be driven offscreen** for checks: run the app's `MacOS/FreeCAD` binary with
