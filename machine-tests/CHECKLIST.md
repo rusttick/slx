@@ -5,40 +5,42 @@ nothing: do those even if nothing else. Then one part from the bar you find: you
 two files, **TURNPART** (the turned part) and **DEEPTHRD** (the deep thread), and fill in the small ones in
 `usb/`. Control in INCH mode, files opened with Open As CAM.
 
-A test takes G-code to the lathe and brings back a PT4 or a measured part. **Paste each posted file as you ran it**: its
-numbers are what the measurements are held against.
+A test takes G-code to the lathe and brings back a PT4 or a measured part. Each test ends in a list, **Write down**:
+that is its result. A posted file is pasted as you ran it: its numbers are what the measurements are held against. A
+PT4 only where a list asks for one; each should be five events or fewer.
 
-| Test | File | What it settles | Send back |
-|---|---|---|---|
-| Long thread, measured |  | whether a thread cut in sections falls in one groove, and where it ends | measurements |
-| Threading tool, measured |  | the threading tool's shape and reach in the addon | measurements |
-| Parting blade depth |  | how deep the blade may cut | a measurement |
-| Holder codes |  | the holders the addon draws round its inserts | the codes |
-| Tool types |  | how a threading tool and a left-hand tool are set at the control | what the control shows |
-| Turned part | TURNPART | the centre of the face after the new way in; the first groove | the G-code as run, measurements |
-| Tool change watched | TURNPART | where the carriage is at a tool change, for a long drill | DRO readings |
-| Deep thread | DEEPTHRD | whether a thread deeper than 0.050 is cleared on the way back; how many passes; where they end; what follows a thread | the G-code as run, its PT4, DRO readings, measurements |
-| Left-hand thread by REV | DEEPTHRD | whether a thread runs with the spindle in REV | what it did |
-| Thread away from the chuck | THRDAWAY | the other way to a left-hand thread | the values filled in, what it did |
-| Tap cycle opened | TAPOPEN | whether G84 makes a TAP event | the event's fields |
-| Tap event typed in |  | how the control taps | its PT4, what it did |
-| Drill cycle, each peck type | DRILLG83 | how the control pecks, so that the addon can show it | its PT4, DRO readings |
-| Drill cycle, deeper hole | DRILDEEP | the rule of VARIABLE pecks. Only if they are not equal | DRO readings |
-| Drill cycle from G130, opened | DRILG130 | which block a drill cycle is written as | the event's fields |
-| Pecks as moves | PECKMOVE | whether a hole can be drilled by plain feeds, whatever the peck type | what it did |
-| Left-hand tool in the air | LEFTAIR | where the control takes the tip of a left-hand tool to be | DRO readings |
+| Test                          | File     | What it settles                                                                                                       | Send back                                              |
+|-------------------------------|----------|-----------------------------------------------------------------------------------------------------------------------|--------------------------------------------------------|
+| Long thread, measured         |          | whether a thread cut in sections falls in one groove, and where it ends                                               | measurements                                           |
+| Threading tool, measured      |          | the threading tool's shape and reach in the addon                                                                     | measurements                                           |
+| Parting blade depth           |          | how deep the blade may cut                                                                                            | a measurement                                          |
+| Holder codes                  |          | the holders the addon draws round its inserts                                                                         | the codes                                              |
+| Tool types                    |          | how a threading tool and a left-hand tool are set at the control                                                      | what the control shows                                 |
+| Turned part                   | TURNPART | the centre of the face after the new way in; the first groove                                                         | the G-code as run, measurements                        |
+| Tool change watched           | TURNPART | where the carriage is at a tool change, for a long drill                                                              | DRO readings                                           |
+| Deep thread                   | DEEPTHRD | whether a thread deeper than 0.050 is cleared on the way back; how many passes; where they end; what follows a thread | the G-code as run, its PT4, DRO readings, measurements |
+| Left-hand thread by REV       | DEEPTHRD | whether a thread runs with the spindle in REV                                                                         | what it did                                            |
+| Thread away from the chuck    | THRDAWAY | the other way to a left-hand thread                                                                                   | the values filled in, what it did                      |
+| Tap cycle opened              | TAPOPEN  | whether G84 makes a TAP event                                                                                         | the event's fields                                     |
+| Tap event typed in            |          | how the control taps                                                                                                  | its PT4, what it did                                   |
+| Drill cycle, each peck type   | DRILLG83 | how the control pecks, so that the addon can show it                                                                  | its PT4, DRO readings                                  |
+| Drill cycle, deeper hole      | DRILDEEP | the rule of VARIABLE pecks. Only if they are not equal                                                                | DRO readings                                           |
+| Drill cycle from G130, opened | DRILG130 | which block a drill cycle is written as                                                                               | the event's fields                                     |
+| Pecks as moves                | PECKMOVE | whether a hole can be drilled by plain feeds, whatever the peck type                                                  | what it did                                            |
+| Left-hand tool in the air     | LEFTAIR  | where the control takes the tip of a left-hand tool to be                                                             | DRO readings                                           |
 
 ## At the bench: the long thread, the threading tool, the blade, the holders
 
-**Long thread, measured.** The part and the program of the long thread you cut. On the comparator, from the front
-face of the part:
+**Long thread, measured.** The part and the program of the long thread you cut. Measure on the comparator, from the
+front face of the part. The first section was cut by every thread, after every tool change: is the groove wider there?
 
-- the last groove that is at full depth, and the last tool mark, of the **last** thread;
-- the width of the groove at the crests in the **first** section and in the **last**: the first section was cut by
-  every thread, after every tool change. Wider there, and by how much?
-- where a partial thread ended and the next one took over: can it be seen or felt?
+**Write down:**
 
-From the program: its G138 lines (they should differ in ZE only), and the Z where the turning of each section stopped.
+- from the program: its G138 lines (they should differ in ZE only), and the Z where the turning of each section
+  stopped
+- the **last** thread: its last groove at full depth and its last tool mark, each from the front face
+- the width of the groove at the crests, in the **first** section and in the **last**
+- where a partial thread ended and the next one took over: seen, felt, or nothing
 
 **Threading tool, measured.** As it sits in its holder, seen from above. Z is along the bed:
 
@@ -56,45 +58,61 @@ From the program: its G138 lines (they should differ in ZE only), and the Z wher
              |<- w ->|       w: the tooth's width where it meets the body
 ```
 
-- **d:** from the flat you touch to the centre of the tip. The addon calls it the tool's reach.
-- **w** and **h**; you had about 0.11 and 0.125.
-- Is the flat you touch on the insert or on the holder? Is anything of the tool nearer the chuck than that flat?
-- Is the tip in the middle of the tooth?
+**Write down:**
 
-**Parting blade depth:** how deep the blade can cut. 0.1 is needed. Its width is 0.0866 (2.2 mm) by the insert's code.
+- **d:** from the flat you touch to the centre of the tip. The addon calls it the tool's reach
+- **w** and **h**; you had about 0.11 and 0.125
+- whether the flat you touch is on the insert or on the holder, and anything of the tool that is nearer the chuck than
+  that flat
+- whether the tip is in the middle of the tooth
 
-**Holder codes:** the code stamped on each turning holder, right-hand and left-hand, for the VNMG and for the WNMG,
-and on a boring bar if you have one. The code on each insert's box.
+**Parting blade depth.** The groove of the turned part is cut no deeper than this. The blade's width is
+0.0866 (2.2 mm) by the insert's code.
+
+**Write down:**
+
+- how deep the blade can cut
+
+**Holder codes.**
+
+**Write down:**
+
+- the code stamped on each turning holder: VNMG right-hand and left-hand, WNMG right-hand and left-hand
+- the code on a boring bar, if you have one
+- the code on each insert's box
 
 ## At the control, nothing running: tool types
 
 **Tool types.** SET UP, TOOL SET UP, a tool number that is not in use, SET NEW. Read, do not SET.
 
-- The 13 tool types: number and name.
-- The type T3, the threading tool, is set as.
-- For the threading type, and for a left-hand turning tool if there is one: where does the picture put **SET Z**? At the
-  tool's left side, at its tip, or at its right side? And SET X?
+**Write down:**
+
+- the 13 tool types: number and name
+- the type T3, the threading tool, is set as
+- for the threading type: where the picture puts **SET Z** (the tool's left side, its tip or its right side), and SET
+  X
+- the same for a left-hand turning type, and its number, if there is one
 
 ## In FreeCAD: fit the job to the bar, then post
 
 Restart it first if the addon changed. Open `machine-tests/turned_part.FCStd` and save it under another name. It holds
 the part, the job with a round stock, three tools and the five operations, computed for a 0.9 bar. Change what the
-bar and your tools ask for, and say in the reply what you changed.
+bar and your tools ask for.
 
 **The part.** The Body's sketch `Profile` is fully constrained: double-click a dimension and type. A diameter is held
 as a radius, so type it as `0.742 in / 2`.
 
-| Dimension | As saved | What |
-|---|---|---|
-| `ThreadRadius` | 0.3710 | half the diameter that is threaded |
-| `ChamferAcross` | 0.0600 | the chamfer, on the radius |
-| `ChamferAlong` | 0.0600 | the chamfer, along Z |
-| `ShoulderFromFront` | 0.9000 | the shoulder behind the thread, from the front face |
-| `LargeRadius` | 0.4250 | half the large diameter, the same on both sides of the groove |
-| `GrooveFromFront` | 1.0500 | the groove's front wall, from the front face |
-| `GrooveFloorRadius` | 0.3250 | half the diameter of the groove's floor |
-| `GrooveWidth` | 0.2500 | the groove, wall to wall |
-| `Length` | 1.4000 | the part, front face to back |
+| Dimension           | As saved | What                                                          |
+|---------------------|----------|---------------------------------------------------------------|
+| `ThreadRadius`      | 0.3710   | half the diameter that is threaded                            |
+| `ChamferAcross`     | 0.0600   | the chamfer, on the radius                                    |
+| `ChamferAlong`      | 0.0600   | the chamfer, along Z                                          |
+| `ShoulderFromFront` | 0.9000   | the shoulder behind the thread, from the front face           |
+| `LargeRadius`       | 0.4250   | half the large diameter, the same on both sides of the groove |
+| `GrooveFromFront`   | 1.0500   | the groove's front wall, from the front face                  |
+| `GrooveFloorRadius` | 0.3250   | half the diameter of the groove's floor                       |
+| `GrooveWidth`       | 0.2500   | the groove, wall to wall                                      |
+| `Length`            | 1.4000   | the part, front face to back                                  |
 
 - For a smaller part start with the smallest diameter, for a larger one with the largest: no diameter may pass its
   neighbour on the way.
@@ -137,9 +155,14 @@ DEEPTHRD's header must have the line `AIR RUN THIS THREAD FIRST: IT IS DEEPER TH
 Without it the thread is too shallow for this test: pick a coarser pitch. Its G138 block has the numbers the air run
 goes by: **XB**, the diameter threaded; **XM**, what it is cut to; **ZE**, where the tip stops; **NP**, the passes.
 
-While FreeCAD is open: do the paths still show a line from X0 Z0? Does the Post Process dialog still say the job has not
-been post-processed? Both should be gone. Can you open the job, a Tool Controller and an operation by double-clicking?
-The file was made by a script.
+**Write down:**
+
+- what you changed in the file: dimensions, the stock, tool numbers and sizes, the thread
+- the bar: its diameter, and the steel if you know it
+- whether the job, a Tool Controller and an operation open by double-click: the file was made by a script
+- whether a path still shows a line from X0 Z0, and whether the Post Process dialog still says the job has not been
+  post-processed. Both should be gone
+- anything refused, or odd
 
 ## Air runs: the deep thread, and threads the other way
 
@@ -148,23 +171,36 @@ the tool goes there in a straight line.
 
 **Deep thread** (`DEEPTHRD`).
 
-1. Open it. Expected 4 events: POSITION, POSITION, **THREAD, POSITION**. Is the last one there, with the X of the last G00
-   in the file? Does the THREAD show the file's NP as # PASSES?
-2. **Save it as PT4** and send the text: four events. It says what follows the THREAD better than the screen does.
+1. Open it. Expected 4 events: POSITION, POSITION, **THREAD, POSITION**, the last with the X of the last G00 in the
+   file, and the THREAD with the file's NP as # PASSES.
+2. **Save it as PT4.** It says what follows the THREAD better than the screen does.
 3. Run it with **TRAKing**: you turn the handwheel and the tool creeps through every move except the threading pass
    itself. On the **last** pass, while the tool goes back toward the tailstock, stop turning and read X. (Without
    TRAKing: feed override down to 10%, which slows rapids too, and press STOP during the way back.)
    - **XB or more:** it clears the thread. Cut it, under **Cut**.
-   - **Less**, for instance XM + 0.100: it would drag back through the thread. **Do not cut the deep thread.** Send the X.
-   Read X early on the way back as well as near the end, if you can: does it change on the way?
+   - **Less**, for instance XM + 0.100: it would drag back through the thread. **Do not cut the deep thread.**
+   Read X early on the way back as well as near the end, if you can: it may change on the way.
 4. In the same run, **count the passes**: NP and the spring pass, if it takes them all. And read X on the **first**
    pass. With passes of equal volume it is XB less (XB - XM) / the root of their number: a quarter of the way from XB
    to XM for 16 passes, a third for 8.
-5. On a deep pass, read Z where the tool stops going toward the chuck: the file's ZE, or farther?
+5. On a deep pass, read Z where the tool stops going toward the chuck: the file's ZE, or farther.
+
+**Write down:**
+
+- its PT4 text: four events
+- on opening: the number of events, the last event's type and X, the # PASSES the THREAD shows
+- X on the way back, early and near the end of it
+- the passes counted, and X on the first pass
+- Z where a deep pass stops going toward the chuck
 
 **Left-hand thread by REV.** Start `DEEPTHRD` again and press **REV** instead of FWD when it asks for the tool.
-Does it run, or stop with a message? Does the carriage go toward the chuck during a pass? If not, press STOP. Back to
-FWD afterwards. Never cut this way: it needs a left-hand tool upside down.
+If the carriage does not go toward the chuck during a pass, press STOP. Back to FWD afterwards. Never cut this way: it
+needs a left-hand tool upside down.
+
+**Write down:**
+
+- whether it runs, or the message it stops with
+- whether the carriage goes toward the chuck during a pass
 
 **Thread away from the chuck** (`THRDAWAY`), the other way to a left-hand thread. Fill in the variables first; no `<`
 may be left.
@@ -182,17 +218,24 @@ M30
 %
 ```
 
-| Variable | What | In round 5 |
-|---|---|---|
-| `<TOOL>` | a tool's number: the threading tool's here | 3 |
-| `<TOOL2>` | the same number, two digits | 03 |
-| `<PITCH>` | 1 / threads per inch, 4 decimals. Any pitch will do in the air | 0.0500 |
-| `<MAJOR>` | any diameter, 4 decimals | 0.7500 |
-| `<MINOR>` | MAJOR less about 0.07 | 0.6800 |
-| `<CLEAR>` | MAJOR plus 0.25 | 1.0000 |
+| Variable  | What                                                           | In round 5 |
+|-----------|----------------------------------------------------------------|------------|
+| `<TOOL>`  | a tool's number: the threading tool's here                     | 3          |
+| `<TOOL2>` | the same number, two digits                                    | 03         |
+| `<PITCH>` | 1 / threads per inch, 4 decimals. Any pitch will do in the air | 0.0500     |
+| `<MAJOR>` | any diameter, 4 decimals                                       | 0.7500     |
+| `<MINOR>` | MAJOR less about 0.07                                          | 0.6800     |
+| `<CLEAR>` | MAJOR plus 0.25                                                | 1.0000     |
 
-Expected 3 events. Does it open with Z BEGIN -0.5 and Z END 0.25? Does the carriage move away from the chuck while it
-cuts? At the end of a pass, does X get larger before the tool goes back?
+Expected 3 events, the THREAD with Z BEGIN -0.5 and Z END 0.25.
+
+**Write down:**
+
+- the values you filled in
+- whether it opens, and the Z BEGIN and Z END it shows
+- whether the carriage moves away from the chuck while it cuts
+- whether X gets larger at the end of a pass, before the tool goes back
+- any message
 
 ## Cut: the turned part, then the deep thread without taking the part out
 
@@ -201,40 +244,54 @@ Z ABS 0 is inside the end of the bar by what you face off: the stock's Height le
 must allow X-0.15. LOOK at it, then run it with a low feed override at first. The groove's last pass takes 0.004
 sideways along the floor: stop if your blade does not like it.
 
-**Tool change watched.** When it stops for the blade: did the carriage go to REF POSN first? Read X and Z on the DRO
-there, before you change the tool. Read them again when the blade is loaded and before it moves. Did the carriage
-move in between? And the REF POSN numbers as they are entered at the control.
+Measure these. The size each should be is in the file you paste.
 
-Measure these. Write what you measured; the size each should be is in the file you paste.
+| Measure                | What                                                                                    | With                     |
+|------------------------|-----------------------------------------------------------------------------------------|--------------------------|
+| threaded diameter      | the diameter the thread goes on. **Before the thread is cut**: the thread takes it away | micrometer, at the lathe |
+| large diameter, front  | in front of the groove                                                                  | micrometer or comparator |
+| large diameter, behind | behind the groove                                                                       | micrometer or comparator |
+| groove floor           | its diameter                                                                            | comparator               |
+| groove width           | wall to wall                                                                            | comparator               |
+| groove front wall      | from the faced end                                                                      | comparator               |
+| shoulder               | the shoulder behind the thread, from the faced end                                      | comparator               |
+| centre of the face     | flat, a mark or a pip; a pip's height and width                                         | by eye; drop gauge       |
 
-| Measure | What | With |
-|---|---|---|
-| threaded diameter | the diameter the thread goes on. **Before the thread is cut**: the thread takes it away | micrometer, at the lathe |
-| large diameter, front | in front of the groove | micrometer or comparator |
-| large diameter, behind | behind the groove | micrometer or comparator |
-| groove floor | its diameter | comparator |
-| groove width | wall to wall | comparator |
-| groove front wall | from the faced end | comparator |
-| shoulder | the shoulder behind the thread, from the faced end | comparator |
-| centre of the face | flat, a mark or a pip; a pip's height and width | by eye; drop gauge |
+**Write down:**
 
-Then the **deep thread**, only if it cleared in the air run, without taking the part out:
+- `TURNPART` as you ran it, pasted
+- T2 and the blade in the tool table: type and R
+- each measurement of the table
 
-| Measure | What | With |
-|---|---|---|
-| thread | within its class, as last time | comparator |
+**Tool change watched.** When `TURNPART` stops for the blade, read the DRO before you change the tool, and again
+when the blade is loaded and before it moves.
+
+**Write down:**
+
+- whether the carriage went to REF POSN before it stopped
+- X and Z on the DRO there, with T2, before you change the tool
+- X and Z with the blade loaded, before it moves, and whether the carriage moved in between
+- the REF POSN numbers as they are entered at the control
+
+**Deep thread** (`DEEPTHRD`), only if it cleared in the air run, without taking the part out.
+
+| Measure        | What                                                    | With       |
+|----------------|---------------------------------------------------------|------------|
+| thread         | within its class, as last time                          | comparator |
 | last tool mark | from the faced end to where the thread's last mark ends | comparator |
-| crests | any scratch along them, from the way back | by eye |
+| crests         | any scratch along them, from the way back               | by eye     |
 
-Also for the reply: the bar's diameter and steel if known, and for T2, the blade and the threading tool their type
-and R in the tool table.
+**Write down:**
+
+- `DEEPTHRD` as you ran it, pasted
+- the threading tool: its type in the tool table, the Z you set when its flat touched, the Width set in FreeCAD
+- each measurement of the table
 
 ## Tapping, if there is time
 
 No part. Z 0 at least 2 in clear of the jaws.
 
-**Tap cycle opened** (`TAPOPEN`): open it, do not run it. Only `<TOOL>` to fill in. Is one of its events a TAP? If so,
-its Z RAPID, Z END, PITCH and RPM.
+**Tap cycle opened** (`TAPOPEN`): open it, do not run it. Only `<TOOL>` to fill in.
 
 ```
 (TAP CYCLE G84, OPEN ONLY, DO NOT RUN)
@@ -250,12 +307,26 @@ M30
 %
 ```
 
+**Write down:**
+
+- the tool number you filled in
+- whether it opens, and how many events it has
+- whether one of them is a TAP, and if so its Z RAPID, Z END, PITCH and RPM
+
 **Tap event typed in.** No tap in the tool post. An X limit must allow X0.
 
-1. New program, one TAP event: Z RAPID 0.3, Z END -0.5, PITCH 0.02, RPM 300. Does it ask for anything else, such as the hand?
-2. Save it as PT4 and send the text.
-3. Run it in FWD. Halfway to Z-0.5 turn the spindle override down to 50%. Does Z slow down too?
-4. At Z-0.5 does the spindle reverse by itself, stop, or keep turning? Does Z go back at feed or at rapid?
+1. New program, one TAP event: Z RAPID 0.3, Z END -0.5, PITCH 0.02, RPM 300.
+2. Save it as PT4.
+3. Run it in FWD. Halfway to Z-0.5 turn the spindle override down to 50%, and watch Z.
+4. Watch the spindle and Z at Z-0.5, and on the way back.
+
+**Write down:**
+
+- its PT4 text: one event
+- anything else the event asked for, such as the hand
+- whether Z slows down with the spindle
+- at Z-0.5: the spindle reverses by itself, stops, or keeps turning
+- whether Z goes back at feed or at rapid
 
 ## Drilling, if there is time
 
@@ -281,20 +352,33 @@ M30
 %
 ```
 
-1. Open it. Is one of its events a DRILL? Its Z RAPID, Z END, # PECKS and feed. **Save it as PT4** and send the text.
-2. With the highlight on # PECKS press HELP: is VARIABLE, FIXED or CHIP BREAK set? Write it down.
+1. Open it, and **save it as PT4**.
+2. With the highlight on # PECKS press HELP: it shows whether VARIABLE, FIXED or CHIP BREAK is set.
 3. Set **VARIABLE**, then **FIXED**, then **CHIP BREAK**. With each:
    - run it with **TRAKing**. Read Z each time the tool turns back from the chuck, and the Z it comes back out to
      after the first peck;
-   - run it again without TRAKing. After the first peck the tool comes out and goes back in fast, then crawls. About
-     what Z does the crawl start at?
-4. Set the peck type back to what you wrote down.
+   - run it again without TRAKing. After the first peck the tool comes out and goes back in fast, then crawls: read
+     about the Z where the crawl starts.
+4. Set the peck type back to what you found.
+
+**Write down:**
+
+- the tool number you filled in
+- its PT4 text
+- on opening: the number of events, whether one is a DRILL, and its Z RAPID, Z END, # PECKS and feed
+- the peck type you found set
+- for each of VARIABLE, FIXED and CHIP BREAK: Z at each turn back, the Z the tool comes back out to after the first
+  peck, and about the Z where the crawl starts
 
 **Drill cycle, deeper hole** (`DRILDEEP`). Only if VARIABLE did not turn back at Z-0.1, Z-0.3 and Z-0.5. The same
-with Z-1.5: eight pecks. Set VARIABLE, run it with TRAKing, read Z at every turn back, and set the peck type back.
+with Z-1.5: eight pecks. Set VARIABLE, run it with TRAKing, and set the peck type back.
 
-**Drill cycle from G130, opened** (`DRILG130`): open it, do not run it. Is its event a DRILL with # PECKS 3,
-Z RAPID 0.1 and Z END -0.5?
+**Write down:**
+
+- Z at every turn back: eight of them
+
+**Drill cycle from G130, opened** (`DRILG130`): open it, do not run it. Expected: a DRILL with # PECKS 3, Z RAPID 0.1
+and Z END -0.5.
 
 ```
 (DRILL CYCLE G130, OPEN ONLY, DO NOT RUN)
@@ -308,6 +392,11 @@ G00 X0.0000 Z1.0000
 M30
 %
 ```
+
+**Write down:**
+
+- whether it opens, and whether its event is a DRILL
+- its # PECKS, Z RAPID and Z END
 
 ## A hole as plain feeds, if there is time
 
@@ -339,8 +428,15 @@ Two pecks at X0. Fast down to Z0.05, a crawl to Z-0.3, fast back out to Z0.1. Fa
 fast back out. Fast is 20 in/min and the crawl 1 in/min.
 
 1. Open it. Expected 7 events: six feeds and a POSITION.
-2. Run it, without TRAKing. Does it run to the end, or stop with a message?
-3. Does it crawl on those two stretches only? Does it pause between one move and the next?
+2. Run it, without TRAKing.
+
+**Write down:**
+
+- the tool number you filled in
+- whether it opens, and how many events it has
+- whether it runs to the end, or the message it stops with
+- whether it crawls on those two stretches only
+- whether it pauses between one move and the next
 
 ## A left-hand tool in the air, if there is time
 
@@ -378,58 +474,21 @@ Run it with **TRAKing**. At the end of each cut, when the tool stops going towar
 out, read X and Z on the DRO.
 
 | DRO at the end of | The control knows the tip is on the tailstock side | It takes the tool for a right-hand one |
-|---|---|---|
-| the G40 cut | X0.5 Z0.15 | X0.5 Z-0.35 |
-| the G42 cut | X1.0 Z-0.1 | X1.0 Z-0.6 |
+|-------------------|----------------------------------------------------|----------------------------------------|
+| the G40 cut       | X0.5 Z0.15                                         | X0.5 Z-0.35                            |
+| the G42 cut       | X1.0 Z-0.1                                         | X1.0 Z-0.6                             |
 
-## Reply
+**Write down:**
 
-```
-long thread: G138 lines: ________________________________________________
-             turning stopped at Z=______ ______ ______   last thread: full depth to Z=______ last mark Z=______
-             groove at the crests: first section=______ last section=______   where threads met: SEEN/FELT/NOTHING
-threading tool: d=______ w=______ h=______ flat on INSERT/HOLDER   nearer the chuck than the flat=________ tip in the middle=_
-                Width set in FreeCAD=______   Z set at the control when the flat touched=______
-blade: depth=______
-holders: VNMG right=__________ left=__________   WNMG right=__________ left=__________   boring bar=__________
-         insert boxes: VNMG=__________ WNMG=__________
-tool types: 1=______ 2=______ 3=______ 4=______ 5=______ 6=______ 7=______ 8=______ 9=______ 10=______ 11=______
-            12=______ 13=______   T3 is type __
-            SET Z, threading type: LEFT SIDE/TIP/RIGHT SIDE  SET X=______   left-hand type __: SET Z=______ SET X=______
-FreeCAD: opens by double-click: job=_ tool=_ operation=_  line from X0 Z0 gone=_  "not post-processed" gone=_
-         changed in the file: ________________________________________________   refused or odd: ____________
-bar: diameter=______ steel=________   tool table: T2 type __ R=______  blade type __ R=______  threading type __
-deep thread, opened: events=__ last event=POSITION/THREAD at X______   # PASSES=__   (+ the PT4 text)
-deep thread, air: X on the way back=______ near the end of it=______   passes counted=__ first pass X=______ Z on a deep pass=______
-left-hand thread by REV: runs=_ toward_chuck=_ message=________
-thread away from the chuck: filled in: TOOL=__ PITCH=______ MAJOR=______ MINOR=______ CLEAR=______
-                            opens=_ Z_BEGIN=______ Z_END=______ away_from_chuck=_ pulls_out_to_larger_X=_ message=________
-turned part, cut: threaded diameter=______ large diameter front=______ behind=______ groove floor=______ width=______
-                  groove front wall=______ shoulder=______ centre of the face=FLAT/MARK/PIP ______
-tool change: went to REF POSN=_   DRO with T2 there: X=______ Z=______   with the blade loaded: X=______ Z=______
-             carriage moved in between=_   REF POSN as entered: X=______ Z=______
-deep thread, cut: thread in class=_ last mark=______ scratched crests=_
-tap cycle opened: opens=_ events=__ TAP=_ Z_RAPID=______ Z_END=______ PITCH=______ RPM=____
-tap event typed in: asks_more=________ Z_slows=_ at_Z_END=REVERSES/STOPS/KEEPS ON Z_back=FEED/RAPID   (+ the PT4 text)
-drill cycle, opened: opens=_ events=__ DRILL=_ Z_RAPID=______ Z_END=______ PECKS=__ feed=______
-                     found set to VARIABLE/FIXED/CHIP BREAK   (+ the PT4 text)
-drill cycle VARIABLE: turns back at Z=______ ______ ______ ______   comes back out to Z=______   crawl starts at Z=______
-drill cycle FIXED: turns back at Z=______ ______ ______ ______   comes back out to Z=______   crawl starts at Z=______
-drill cycle CHIP BREAK: turns back at Z=______ ______ ______ ______   backs out to Z=______   crawl starts at Z=______
-drill cycle, deeper hole: turns back at Z=______ ______ ______ ______ ______ ______ ______ ______
-drill cycle from G130: opens=_ DRILL=_ PECKS=__ Z_RAPID=______ Z_END=______
-pecks as moves: opens=_ events=__ runs to the end=_ message=________ crawls on the two stretches only=_ pauses between moves=_
-left-hand tool in the air: type __ LEFT-HAND/ORDINARY   G40 cut ends X=______ Z=______   G42 cut ends X=______ Z=______
-```
-
-Paste TURNPART and DEEPTHRD as you ran them. A PT4 only where a line above asks for it: each should be five
-events or fewer.
+- the tool type you set: its number, and whether it is a left-hand type or the ordinary one
+- X and Z at the end of the G40 cut
+- X and Z at the end of the G42 cut
 
 ## Answers that go straight into the addon
 
 FreeCAD: Preferences, CAM, **Assets**, the TRAK TRL 1630SX, **Postprocessor** tab. Save, recompute the job, post again.
 
-| Answer | Setting | Value |
-|---|---|---|
-| Deep thread, air: X on the way back | Outside threads: pull-out (in) | (X - XM) / 2, rounded down |
-| Deep thread, air: Z on a deep pass is the file's ZE | Thread passes run past Z END | off |
+| Answer                                              | Setting                        | Value                      |
+|-----------------------------------------------------|--------------------------------|----------------------------|
+| Deep thread, air: X on the way back                 | Outside threads: pull-out (in) | (X - XM) / 2, rounded down |
+| Deep thread, air: Z on a deep pass is the file's ZE | Thread passes run past Z END   | off                        |

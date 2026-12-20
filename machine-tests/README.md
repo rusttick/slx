@@ -21,9 +21,10 @@ control has a name of 8 letters or fewer. The steps a test releases are named as
   the outputs. It gives no number that a posted file would hold: the sheet says where in the file to read it. It also
   holds a small model of the converter (which blocks become events), used for the event counts it expects.
 - `usb/`: programs to fill in, then copy into the USB folder `lathe-tests`.
-- `CHECKLIST.md`: the printable run sheet. It opens with the round's tests, what each settles and what to send back,
-  lists the measurements of each cut by name, and ends in the reply template. It says which answers go straight into
-  the addon's machine settings; `generate.py` checks that the fork still calls them that.
+- `CHECKLIST.md`: the printable run sheet. It opens with the round's tests, what each settles and what to send back.
+  Each test ends in its own list, **Write down**, which is its result; a cut lists its measurements by name. There is
+  no reply form. It says which answers go straight into the addon's machine settings; `generate.py` checks that the
+  fork still calls them that, and that every test has its list.
 - `results/roundN/`: what came back, with `notes.md`. Files there keep the names they were run under; each
   `notes.md` says what a file was.
 
