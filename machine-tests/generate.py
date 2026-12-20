@@ -10,6 +10,9 @@ Writes (do not edit by hand):
 What FreeCAD can post is not written here: the checklist says which operations to set up, on the part that
 part.py builds and tries. Programs already run are in machine-tests/results/roundN/.
 Standard library only. Inch, 4 decimals, CR LF, X = diameter, Z0 = part face.
+
+A test is called by what it settles. A file that goes to the control has a name of 8 letters or fewer, the
+longest the control has been seen to take.
 """
 
 from __future__ import annotations
@@ -56,8 +59,8 @@ def events(program: str) -> list[tuple[int, str]]:
 
 # ----------------------------------------------------------------------------- programs to fill in
 
-D11 = """\
-(D11 - THREAD AWAY FROM THE CHUCK, AIR RUN, NO PART)
+THREAD_AWAY = """\
+(THREAD AWAY FROM THE CHUCK, AIR RUN, NO PART)
 G98 G40
 G20
 T<TOOL> M06
@@ -70,8 +73,8 @@ M30
 
 # G83's layout (manual 12.12.2) with the feed of a 0.05 pitch at 300 RPM. The PITCH the event shows says how F
 # was read: 0.05 as a feed, 15 as the pitch.
-D14 = """\
-(D14 - G84, OPEN ONLY, DO NOT RUN)
+TAP_OPENED = """\
+(TAP CYCLE G84, OPEN ONLY, DO NOT RUN)
 G98 G40
 G20
 T<TOOL> M06
@@ -83,9 +86,121 @@ G00 X0.0000 Z1.0000
 M30
 %"""
 
+# The manual's own G83 (12.12.2) and G130, for the control's drill cycle. 0.6 from R to Z in pecks of 0.2 is three
+# pecks. The feed is 1 in/min so that a feed crawls and a rapid does not: where one turns into the other can be read.
+DRILL_CYCLE = """\
+(DRILL CYCLE G83, AIR RUN, NO PART, NO DRILL)
+G98 G40
+G20
+T<TOOL> M06
+G97 S300 M03
+G00 X0.0000 Z0.1000
+G83 Z-0.5000 Q0.2000 R0.1000 F1.0
+G80
+G00 X0.0000 Z1.0000
+M30
+%"""
+
+# Eight pecks of 0.2: three pecks cannot tell one rule for unequal pecks from another.
+DRILL_DEEPER = """\
+(DRILL CYCLE G83, DEEPER HOLE, AIR RUN, NO PART, NO DRILL)
+G98 G40
+G20
+T<TOOL> M06
+G97 S300 M03
+G00 X0.0000 Z0.1000
+G83 Z-1.5000 Q0.2000 R0.1000 F1.0
+G80
+G00 X0.0000 Z1.0000
+M30
+%"""
+
+DRILL_G130 = """\
+(DRILL CYCLE G130, OPEN ONLY, DO NOT RUN)
+G98 G40
+G20
+T<TOOL> M06
+G97 S300 M03
+G00 X0.0000 Z0.1000
+G130 ZB+0.1000A ZE-0.5000A NP03 T<TOOL2> S0300 RV0.004
+G00 X0.0000 Z1.0000
+M30
+%"""
+
+# A hole as the addon would write it without the control's cycle: feeds in Z at X0 and no rapid behind Z0.1. Two
+# pecks of 0.3 and 0.2, each a fast feed down to 0.05 short of what is left, a slow one on, a fast one out. Every
+# block is written in full, so that only the reversals and the changing feed are on trial.
+PECKS_AS_MOVES = """\
+(PECKS AS MOVES, AIR RUN, NO PART, NO DRILL)
+G98 G40
+G20
+T<TOOL> M06
+G97 S300 M03
+G00 X0.0000 Z0.1000
+G40 G01 X0.0000 Z0.0500 F20.0
+G01 X0.0000 Z-0.3000 F1.0
+G01 X0.0000 Z0.1000 F20.0
+G01 X0.0000 Z-0.2500 F20.0
+G01 X0.0000 Z-0.5000 F1.0
+G01 X0.0000 Z0.1000 F20.0
+G00 X0.0000 Z1.0000
+M30
+%"""
+
+# Round 2's compensation program in a mirror: two cuts away from the chuck, each ending in a shoulder that faces
+# the chuck, the first with G40 and the second with G42. With R 0.25 the DRO at the end of a cut says where the
+# control takes the tip to be: round 3 read X0.5 Z-0.75 that way for a right-hand tool sent to X1.0 Z-0.5 with G40.
+LEFT_HAND_AIR = """\
+(LEFT-HAND TOOL, AIR RUN, NO PART, NO TOOL)
+G98 G40
+G20
+T<TOOL> M06
+G97 S500 M03
+G00 X1.8000 Z-0.7000
+G00 X1.0000 Z-0.7000
+G40 G01 X1.0000 Z-0.1000 F5.0
+G01 X1.6000 Z-0.1000
+G40 G00 X1.8000 Z-0.1000
+G00 X1.8000 Z-0.7000
+G00 X1.0000 Z-0.7000
+G42 G01 X1.0000 Z-0.1000 F5.0
+G01 X1.6000 Z-0.1000
+G40 G00 X1.8000 Z-0.1000
+G00 X1.8000 Z0.5000
+M30
+%"""
+
+# File name on the USB stick: its program.
+PROGRAMS = {
+    "THRDAWAY": THREAD_AWAY, "TAPOPEN": TAP_OPENED, "DRILLG83": DRILL_CYCLE, "DRILDEEP": DRILL_DEEPER,
+    "DRILG130": DRILL_G130, "PECKMOVE": PECKS_AS_MOVES, "LEFTAIR": LEFT_HAND_AIR}
+TURNED_PART, DEEP_THREAD = "TURNPART", "DEEPTHRD"  # the two files the operator posts from FreeCAD
+
+# This round's tests: (name, file, what it settles), in the order of the sheet.
+TESTS = (
+    ("Long thread, measured", "", "whether a thread cut in sections falls in one groove, and where it ends"),
+    ("Threading tool, measured", "", "the threading tool's shape and reach in the addon"),
+    ("Parting blade depth", "", "how deep the blade may cut"),
+    ("Holder codes", "", "the holders the addon draws round its inserts"),
+    ("Tool types", "", "how a threading tool and a left-hand tool are set at the control"),
+    ("Turned part", TURNED_PART, "the centre of the face after the new way in; the first groove"),
+    ("Tool change watched", TURNED_PART, "where the carriage is at a tool change, for a long drill"),
+    ("Deep thread", DEEP_THREAD, "whether a thread deeper than 0.050 is cleared on the way back; how many passes; "
+                                 "where they end; what follows a thread"),
+    ("Left-hand thread by REV", DEEP_THREAD, "whether a thread runs with the spindle in REV"),
+    ("Thread away from the chuck", "THRDAWAY", "the other way to a left-hand thread"),
+    ("Tap cycle opened", "TAPOPEN", "whether G84 makes a TAP event"),
+    ("Tap event typed in", "", "how the control taps"),
+    ("Drill cycle, each peck type", "DRILLG83", "how the control pecks, so that the addon can show it"),
+    ("Drill cycle, deeper hole", "DRILDEEP", "the rule of VARIABLE pecks. Only if they are not equal"),
+    ("Drill cycle from G130, opened", "DRILG130", "which block a drill cycle is written as"),
+    ("Pecks as moves", "PECKMOVE", "whether a hole can be drilled by plain feeds, whatever the peck type"),
+    ("Left-hand tool in the air", "LEFTAIR", "where the control takes the tip of a left-hand tool to be"),
+)
+
 # name: (what it is, what goes there, as used in round 5)
 VARIABLES = {
-    "TOOL": ("the threading tool's number", "3"),
+    "TOOL": ("a tool's number: the threading tool's here", "3"),
     "TOOL2": ("the same number, two digits", "03"),
     "PITCH": ("1 / threads per inch, 4 decimals. Any pitch will do in the air", "0.0500"),
     "MAJOR": ("any diameter, 4 decimals", "0.7500"),
@@ -102,7 +217,7 @@ def filled(program: str) -> str:
     return program
 
 
-# ----------------------------------------------------------------------------- the thread of R6B
+# ----------------------------------------------------------------------------- the deep thread
 
 FACE, AXIAL_MIN, REACH = 0.742, 0.7, 0.055  # the part of part.py; half the 0.11 the threading tooth is wide
 MINORS = {10: 0.5986, 12: 0.6243}  # what the addon posts for 3/4 in 2A and a tip of radius 0.0025: part.py prints it
@@ -137,18 +252,26 @@ PULL_OUT, PAST_END = SETTINGS = ("Outside threads: pull-out (in)", "Thread passe
 
 # ----------------------------------------------------------------------------- checklist
 
+TEST_ROWS = "\n".join(f"| {name} | {file} | {settles} |" for name, file, settles in TESTS)
+VARIABLE_ROWS = "\n".join(f"| `<{name}>` | {what} | {example} |" for name, (what, example) in VARIABLES.items())
+
 CHECKLIST = f"""\
-# Machine round {ROUND} (print this)
+# Machine tests, round {ROUND} (print this)
 
-Generated by `generate.py`. In order of what the answers are worth. **Sections 1 and 2 cut nothing**: do those even
-if nothing else. The addon changed on 2026-12-18: a threading tool is zeroed another way (section 3), and where a
-thread ends is set another way. Then one part in 4140, 0.9 in bar,
-2 in out of the chuck: you post two files from FreeCAD (R6A and R6B) and fill in two small ones (D11 and D14). Control
-in INCH mode, files opened with Open As CAM.
+Generated by `generate.py`. In order of what the answers are worth. **At the bench** and **At the control** cut
+nothing: do those even if nothing else. The addon changed on 2026-12-18: a threading tool is zeroed another way (see
+**In FreeCAD**), and where a thread ends is set another way. Then one part in 4140, 0.9 in bar, 2 in out of the
+chuck: you post two files from FreeCAD, **{TURNED_PART}** (the turned part) and **{DEEP_THREAD}** (the deep thread),
+and fill in the small ones in `usb/`. Control in INCH mode, files opened with Open As CAM.
 
-## 1. At the bench: the long thread you cut, and the threading tool
+| Test | File | What it settles |
+|---|---|---|
+{TEST_ROWS}
 
-**The part and the program of the long thread.** On the comparator, from the front face of the part:
+## At the bench: the long thread, the threading tool, the blade, the holders
+
+**Long thread, measured.** The part and the program of the long thread you cut. On the comparator, from the front
+face of the part:
 
 - the last groove that is at full depth, and the last tool mark, of the **last** thread;
 - the width of the groove at the crests in the **first** section and in the **last**: the first section was cut by
@@ -157,7 +280,7 @@ in INCH mode, files opened with Open As CAM.
 
 From the program: its G138 lines (they should differ in ZE only), and the Z where the turning of each section stopped.
 
-**The threading tool**, as it sits in its holder, seen from above. Z is along the bed:
+**Threading tool, measured.** As it sits in its holder, seen from above. Z is along the bed:
 
 ```
      chuck  <----  Z  ---->  tailstock
@@ -178,32 +301,35 @@ From the program: its G138 lines (they should differ in ZE only), and the Z wher
 - Is the flat you touch on the insert or on the holder? Is anything of the tool nearer the chuck than that flat?
 - Is the tip in the middle of the tooth?
 
-**The parting blade:** how deep it can cut. 0.1 is needed. Its width is 0.0866 (2.2 mm) by the insert's code.
+**Parting blade depth:** how deep the blade can cut. 0.1 is needed. Its width is 0.0866 (2.2 mm) by the insert's code.
 
-## 2. At the control, nothing running: the tool types
+**Holder codes:** the code stamped on each turning holder, right-hand and left-hand, for the VNMG and for the WNMG,
+and on a boring bar if you have one. The code on each insert's box.
 
-SET UP, TOOL SET UP, a tool number that is not in use, SET NEW. Read, do not SET.
+## At the control, nothing running: tool types
+
+**Tool types.** SET UP, TOOL SET UP, a tool number that is not in use, SET NEW. Read, do not SET.
 
 - The 13 tool types: number and name.
 - The type T3, the threading tool, is set as.
 - For the threading type, and for a left-hand turning tool if there is one: where does the picture put **SET Z**? At the
   tool's left side, at its tip, or at its right side? And SET X?
 
-## 3. In FreeCAD
+## In FreeCAD: post the turned part and the deep thread
 
-Restart it first: the addon has changed. Open `machine-tests/round6_part.FCStd` and save it under another name. The part is
+Restart it first: the addon has changed. Open `machine-tests/test_part.FCStd` and save it under another name. The part is
 1.4 long: a chamfer, 0.742 to thread, a shoulder at Z-0.900, then 0.850 with a groove 0.250 wide and 0.100 deep.
 
 **Job** on the Body. Machine: TRAK TRL 1630SX. The stock should turn into a cylinder by itself. **Say if it does not.** Then set
 Radius **0.45 in** and Height **1.42 in**: 0.02 to face off.
 
 **Tools:** your T2, a Grooving bit with Width **2.2 mm**, and the threading bit of round 5 with its **Width** set to
-twice the **d** of section 1 (0.11 in if the tip is in the middle of a 0.11 tooth). The blade's number in the tool
-table gets **R 0**; touch off its corner **nearest the chuck** in Z.
+twice the **d** you measured at the bench (0.11 in if the tip is in the middle of a 0.11 tooth). The blade's number in
+the tool table gets **R 0**; touch off its corner **nearest the chuck** in Z.
 
 **Zero the threading tool the new way.** Touch its flat on the face of the stock as always, but set Z to **+d**, not 0:
-the files are for the tool's tip now, and the tip is d in front of the face then. R6B's header gives the number, as
-`T3 ZERO: TOUCH ITS CHUCK SIDE ON THE FACE, SET Z +0.0550`. It must be your d.
+the files are for the tool's tip now, and the tip is d in front of the face then. {DEEP_THREAD}'s header gives the
+number, as `T3 ZERO: TOUCH ITS CHUCK SIDE ON THE FACE, SET Z +0.0550`. It must be your d.
 
 **Operations, in this order.** Change only what is listed.
 
@@ -218,15 +344,15 @@ the files are for the tool's tip now, and the tip is d in front of the face then
 Speeds used when this was tried: T2 1000 RPM and 0.005 in/rev, blade 400 RPM and 0.002 in/rev, thread 300 RPM. Use your own
 if you know better. Recompute Turn Rough after adding Turn Groove.
 
-**Post twice, with every operation left on.** In the Post Process dialog tick all but Turn Thread for **R6A**, and only
-Turn Thread for **R6B**. Do not switch operations off in the job: a thread is now refused where the bar has not been
-turned down for it.
+**Post twice, with every operation left on.** In the Post Process dialog tick all but Turn Thread for **{TURNED_PART}**,
+and only Turn Thread for **{DEEP_THREAD}**. Do not switch operations off in the job: a thread is now refused where the
+bar has not been turned down for it.
 
 While FreeCAD is open: do the paths still show a line from X0 Z0? Does the Post Process dialog still say the job has not
 been post-processed? Both should be gone.
 
-Copy the number after `CUT TO X` from R6B's header: that is **M**. Its G138 block has the thread's **ZE**: the tool
-stops at Z-{AXIAL_MIN:g}, and its tip short of that by d and by what the passes may run on.
+Copy the number after `CUT TO X` from {DEEP_THREAD}'s header: that is **M**. Its G138 block has the thread's **ZE**: the
+tool stops at Z-{AXIAL_MIN:g}, and its tip short of that by d and by what the passes may run on.
 
 | Threads per inch | M with a tip of 0.0025 | Depth | Pull-out as the manual has it: X | ZE with d = {REACH} | Last mark, passes stop at ZE | Last mark, passes run past it |
 |---|---|---|---|---|---|---|
@@ -235,75 +361,160 @@ stops at Z-{AXIAL_MIN:g}, and its tip short of that by d and by what the passes 
 
 With another d the last three move by the difference.
 
-## 4. Air runs, no part, Z 0 at least 2 in clear of the jaws
+## Air runs: the deep thread, and threads the other way
 
-**Home** (REF POSN) well outside the bar in X and in front of it in Z: the tool goes there in a straight line.
+No part. Z 0 at least 2 in clear of the jaws. **Home** (REF POSN) well outside the bar in X and in front of it in Z:
+the tool goes there in a straight line.
 
-**R6B, the deep thread.**
+**Deep thread** (`{DEEP_THREAD}`).
 
-1. Open R6B. Expected 4 events: POSITION, POSITION, **THREAD, POSITION**. Is the last one there, with the X of the last G00
+1. Open it. Expected 4 events: POSITION, POSITION, **THREAD, POSITION**. Is the last one there, with the X of the last G00
    in the file (1.1362)? Does the THREAD show # PASSES {PASSES}?
-2. **Save it as PT4** and send the text. It is short, and it answers question 1 better than the screen does.
+2. **Save it as PT4** and send the text. It is short, and it says what follows the THREAD better than the screen does.
 3. Run it with **TRAKing**: you turn the handwheel and the tool creeps through every move except the threading pass
    itself. On the **last** pass, while the tool goes back toward the tailstock, stop turning and read X. (Without
    TRAKing: feed override down to 10%, which slows rapids too, and press STOP during the way back.)
-   - **0.742 or more:** it clears the thread. Cut it in section 5.
-   - **Less**, for instance M + 0.100: it would drag back through the thread. **Do not cut R6B.** Send the X.
+   - **0.742 or more:** it clears the thread. Cut it, under **Cut**.
+   - **Less**, for instance M + 0.100: it would drag back through the thread. **Do not cut the deep thread.** Send the X.
    Read X early on the way back as well as near the end, if you can: does it change on the way?
 4. In the same run, **count the passes**: {PASSES + 1} with the spring pass, if it takes all {PASSES}. And read X on the **first**
    pass: {first_pass(PASSES)} (10 or 12 per inch) with {PASSES} passes, {first_pass(8)} if it took 8.
 5. On a deep pass, read Z where the tool stops going toward the chuck: the file's ZE, or farther?
 
-**R6B in REV.** For left-hand threads. Start R6B again and press **REV** instead of FWD when it asks for the tool. Does it run, or
-stop with a message? Does the carriage go toward the chuck during a pass? If not, press STOP. Back to FWD afterwards. Never
-cut this way: it needs a left-hand tool upside down.
+**Left-hand thread by REV.** Start `{DEEP_THREAD}` again and press **REV** instead of FWD when it asks for the tool.
+Does it run, or stop with a message? Does the carriage go toward the chuck during a pass? If not, press STOP. Back to
+FWD afterwards. Never cut this way: it needs a left-hand tool upside down.
 
-**D11**, a thread cut away from the chuck, the other way to a left-hand thread. Fill in the variables first; no `<` may be left.
+**Thread away from the chuck** (`THRDAWAY`), the other way to a left-hand thread. Fill in the variables first; no `<`
+may be left.
 
 ```
-{D11}
+{THREAD_AWAY}
 ```
 
 | Variable | What | In round 5 |
 |---|---|---|
-{chr(10).join(f"| `<{name}>` | {what} | {example} |" for name, (what, example) in VARIABLES.items())}
+{VARIABLE_ROWS}
 
-Expected {len(events(filled(D11)))} events. Does it open with Z BEGIN -0.5 and Z END 0.25? Does the carriage move away from the chuck while it
+Expected {len(events(filled(THREAD_AWAY)))} events. Does it open with Z BEGIN -0.5 and Z END 0.25? Does the carriage move away from the chuck while it
 cuts? At the end of a pass, does X get larger before the tool goes back?
 
-## 5. Cut: R6A, then R6B without taking the part out
+## Cut: the turned part, then the deep thread without taking the part out
 
-Bar 2 in out of the chuck. Z ABS 0 is **0.02 inside the end of the bar**. An X limit must allow X-0.15. LOOK at R6A, then run it
-with a low feed override at first. The groove's last pass takes 0.004 sideways along the floor: stop if your blade does not like it.
+**Turned part** (`{TURNED_PART}`). Bar 2 in out of the chuck. Z ABS 0 is **0.02 inside the end of the bar**. An X limit
+must allow X-0.15. LOOK at it, then run it with a low feed override at first. The groove's last pass takes 0.004
+sideways along the floor: stop if your blade does not like it.
 
-Measure before it leaves the chuck:
+**Tool change watched.** When it stops for the blade: did the carriage go to REF POSN first? Read X and Z on the DRO
+there, before you change the tool. Read them again when the blade is loaded and before it moves. Did the carriage
+move in between? And the REF POSN numbers as they are entered at the control.
+
+Measure before the part leaves the chuck:
 
 - the 0.742 and the 0.850, on both sides of the groove
 - the groove: bottom 0.650, width 0.250, front wall at Z-1.050
 - **the centre of the front face:** flat, a mark or a pip? T2 now comes in another way than in round 5.
 
-Then R6B, only if it cleared in section 4:
+Then the **deep thread**, only if it cleared in the air run:
 
 - the thread on the comparator, as last time
 - from the front face to the **last tool mark**: the number
 - any scratch along the crests, from the way back?
 
-## 6. Tapping, if there is time: no part, Z 0 at least 2 in clear of the jaws
+## Tapping, if there is time
 
-**D14: open it, do not run it.** Only `<TOOL>` to fill in. Is one of its events a TAP? If so, its Z RAPID, Z END, PITCH and RPM.
+No part. Z 0 at least 2 in clear of the jaws.
+
+**Tap cycle opened** (`TAPOPEN`): open it, do not run it. Only `<TOOL>` to fill in. Is one of its events a TAP? If so,
+its Z RAPID, Z END, PITCH and RPM.
 
 ```
-{D14}
+{TAP_OPENED}
 ```
 
-**A TAP event, typed in.** No tap in the tool post. An X limit must allow X0.
+**Tap event typed in.** No tap in the tool post. An X limit must allow X0.
 
 1. New program, one TAP event: Z RAPID 0.3, Z END -0.5, PITCH 0.02, RPM 300. Does it ask for anything else, such as the hand?
 2. Save it as PT4 and send the text.
 3. Run it in FWD. Halfway to Z-0.5 turn the spindle override down to 50%. Does Z slow down too?
 4. At Z-0.5 does the spindle reverse by itself, stop, or keep turning? Does Z go back at feed or at rapid?
 
-## 7. Reply
+## Drilling, if there is time
+
+No part and no drill. Z 0 at least 2 in clear of the jaws. For the control's own drill cycle: the addon may only show
+and simulate it as the control runs it, so it has to know how. Any tool in the post; `<TOOL>` is its number and
+`<TOOL2>` the same in two digits. An X limit must allow X0. The feed is 1 in/min on purpose: a rapid is fast and a
+feed crawls, so you can see which is which.
+
+**Drill cycle, each peck type** (`DRILLG83`). From Z 0.1 to Z-0.5 in pecks of 0.2: with equal pecks it would turn
+back at Z-0.1, Z-0.3 and Z-0.5.
+
+```
+{DRILL_CYCLE}
+```
+
+1. Open it. Is one of its events a DRILL? Its Z RAPID, Z END, # PECKS and feed. **Save it as PT4** and send the text.
+2. With the highlight on # PECKS press HELP: is VARIABLE, FIXED or CHIP BREAK set? Write it down.
+3. Set **VARIABLE**, then **FIXED**, then **CHIP BREAK**. With each:
+   - run it with **TRAKing**. Read Z each time the tool turns back from the chuck, and the Z it comes back out to
+     after the first peck;
+   - run it again without TRAKing. After the first peck the tool comes out and goes back in fast, then crawls. About
+     what Z does the crawl start at?
+4. Set the peck type back to what you wrote down.
+
+**Drill cycle, deeper hole** (`DRILDEEP`). Only if VARIABLE did not turn back at Z-0.1, Z-0.3 and Z-0.5. The same
+with Z-1.5: eight pecks. Set VARIABLE, run it with TRAKing, read Z at every turn back, and set the peck type back.
+
+**Drill cycle from G130, opened** (`DRILG130`): open it, do not run it. Is its event a DRILL with # PECKS 3,
+Z RAPID 0.1 and Z END -0.5?
+
+```
+{DRILL_G130}
+```
+
+## A hole as plain feeds, if there is time
+
+No part and no drill. Z 0 at least 2 in clear of the jaws.
+
+**Pecks as moves** (`PECKMOVE`). The addon would rather drill by plain feed moves, so that a hole is drilled the same
+whatever peck type the control is set to. `<TOOL>` is a tool with **R 0** in the tool table: the blade's number will
+do. An X limit must allow X0.
+
+```
+{PECKS_AS_MOVES}
+```
+
+Two pecks at X0. Fast down to Z0.05, a crawl to Z-0.3, fast back out to Z0.1. Fast down to Z-0.25, a crawl to Z-0.5,
+fast back out. Fast is 20 in/min and the crawl 1 in/min.
+
+1. Open it. Expected {len(events(filled(PECKS_AS_MOVES)))} events: six feeds and a POSITION.
+2. Run it, without TRAKing. Does it run to the end, or stop with a message?
+3. Does it crawl on those two stretches only? Does it pause between one move and the next?
+
+## A left-hand tool in the air, if there is time
+
+No part and no tool. Z 0 at least 2 in clear of the jaws.
+
+**Left-hand tool in the air** (`LEFTAIR`). For tools that cut away from the chuck: where does the control take the tip
+of one to be? `<TOOL>` is a tool number that is not in use. In the tool table give it **R 0.25** and the left-hand
+turning type you found under **Tool types**; if there is none, the ordinary turning type. An X limit must allow X0.4.
+
+```
+{LEFT_HAND_AIR}
+```
+
+Two cuts away from the chuck at X1.0, from Z-0.7 to Z-0.1, each followed by a move out to X1.6: the first with G40,
+the second with G42. Expected {len(events(filled(LEFT_HAND_AIR)))} events.
+
+Run it with **TRAKing**. At the end of each cut, when the tool stops going toward the tailstock and before it moves
+out, read X and Z on the DRO.
+
+| DRO at the end of | The control knows the tip is on the tailstock side | It takes the tool for a right-hand one |
+|---|---|---|
+| the G40 cut | X0.5 Z0.15 | X0.5 Z-0.35 |
+| the G42 cut | X1.0 Z-0.1 | X1.0 Z-0.6 |
+
+## Reply
 
 ```
 long thread: G138 lines: ________________________________________________
@@ -312,31 +523,44 @@ long thread: G138 lines: ________________________________________________
 threading tool: d=______ w=______ h=______ flat on INSERT/HOLDER   nearer the chuck than the flat=________ tip in the middle=_
                 Width set in FreeCAD=______   Z set at the control when the flat touched=______
 blade: depth=______
+holders: VNMG right=__________ left=__________   WNMG right=__________ left=__________   boring bar=__________
+         insert boxes: VNMG=__________ WNMG=__________
 tool types: 1=______ 2=______ 3=______ 4=______ 5=______ 6=______ 7=______ 8=______ 9=______ 10=______ 11=______
             12=______ 13=______   T3 is type __
             SET Z, threading type: LEFT SIDE/TIP/RIGHT SIDE  SET X=______   left-hand type __: SET Z=______ SET X=______
 FreeCAD: stock a cylinder by itself=_  line from X0 Z0 gone=_  "not post-processed" gone=_  refused or odd: ____________
-R6B: events=__ last event=POSITION/THREAD at X______   # PASSES=__   M=______ ZE=______   (+ the PT4 text)
-R6B air: X on the way back=______ near the end of it=______   passes counted=__ first pass X=______ Z on a deep pass=______
-R6B in REV: runs=_ toward_chuck=_ message=________
-D11: opens=_ Z_BEGIN=______ Z_END=______ away_from_chuck=_ pulls_out_to_larger_X=_ message=________
-R6A cut: 0.742=______ 0.850 front=______ behind=______ groove bottom=______ width=______ wall Z=______
-         centre of the face=FLAT/MARK/PIP
-R6B cut: thread in class=_ last mark=______ scratched crests=_
-D14: opens=_ events=__ TAP=_ Z_RAPID=______ Z_END=______ PITCH=______ RPM=____
-TAP typed in: asks_more=________ Z_slows=_ at_Z_END=REVERSES/STOPS/KEEPS ON Z_back=FEED/RAPID   (+ the PT4 text)
+deep thread, opened: events=__ last event=POSITION/THREAD at X______   # PASSES=__   M=______ ZE=______   (+ the PT4 text)
+deep thread, air: X on the way back=______ near the end of it=______   passes counted=__ first pass X=______ Z on a deep pass=______
+left-hand thread by REV: runs=_ toward_chuck=_ message=________
+thread away from the chuck: opens=_ Z_BEGIN=______ Z_END=______ away_from_chuck=_ pulls_out_to_larger_X=_ message=________
+turned part, cut: 0.742=______ 0.850 front=______ behind=______ groove bottom=______ width=______ wall Z=______
+                  centre of the face=FLAT/MARK/PIP
+tool change: went to REF POSN=_   DRO with T2 there: X=______ Z=______   with the blade loaded: X=______ Z=______
+             carriage moved in between=_   REF POSN as entered: X=______ Z=______
+deep thread, cut: thread in class=_ last mark=______ scratched crests=_
+tap cycle opened: opens=_ events=__ TAP=_ Z_RAPID=______ Z_END=______ PITCH=______ RPM=____
+tap event typed in: asks_more=________ Z_slows=_ at_Z_END=REVERSES/STOPS/KEEPS ON Z_back=FEED/RAPID   (+ the PT4 text)
+drill cycle, opened: opens=_ events=__ DRILL=_ Z_RAPID=______ Z_END=______ PECKS=__ feed=______
+                     found set to VARIABLE/FIXED/CHIP BREAK   (+ the PT4 text)
+drill cycle VARIABLE: turns back at Z=______ ______ ______ ______   comes back out to Z=______   crawl starts at Z=______
+drill cycle FIXED: turns back at Z=______ ______ ______ ______   comes back out to Z=______   crawl starts at Z=______
+drill cycle CHIP BREAK: turns back at Z=______ ______ ______ ______   backs out to Z=______   crawl starts at Z=______
+drill cycle, deeper hole: turns back at Z=______ ______ ______ ______ ______ ______ ______ ______
+drill cycle from G130: opens=_ DRILL=_ PECKS=__ Z_RAPID=______ Z_END=______
+pecks as moves: opens=_ events=__ runs to the end=_ message=________ crawls on the two stretches only=_ pauses between moves=_
+left-hand tool in the air: type __ LEFT-HAND/ORDINARY   G40 cut ends X=______ Z=______   G42 cut ends X=______ Z=______
 ```
 
-Paste R6A and R6B as posted too.
+Paste {TURNED_PART} and {DEEP_THREAD} as posted too.
 
-## 8. Answers that go straight into the addon
+## Answers that go straight into the addon
 
 FreeCAD: Preferences, CAM, **Assets**, the TRAK TRL 1630SX, **Postprocessor** tab. Save, recompute the job, post again.
 
 | Answer | Setting | Value |
 |---|---|---|
-| X on the way back | {PULL_OUT} | (X - M) / 2, rounded down |
-| Z on a deep pass is ZE, or the last mark is the nearer to "stop at ZE" in the table | {PAST_END} | off |
+| Deep thread, air: X on the way back | {PULL_OUT} | (X - M) / 2, rounded down |
+| Deep thread: Z on a deep pass is ZE, or the last mark is the nearer to "stop at ZE" in the table | {PAST_END} | off |
 """
 
 
@@ -346,10 +570,16 @@ def main() -> None:
         missing = [label for label in SETTINGS if f'"{label}"' not in source]
         if missing:
             raise SystemExit(f"the fork has no setting called {', '.join(missing)}")
+    long = [name for name in (*PROGRAMS, TURNED_PART, DEEP_THREAD) if len(name) > 8]
+    if long:
+        raise SystemExit(f"a file name of more than 8 letters: {', '.join(long)}")
+    unknown = [file for _, file, _ in TESTS if file and file not in (*PROGRAMS, TURNED_PART, DEEP_THREAD)]
+    if unknown or set(PROGRAMS) - {file for _, file, _ in TESTS}:
+        raise SystemExit("the list of tests and the programs do not name the same files")
     USB.mkdir(exist_ok=True)
     for old in USB.iterdir():
         old.unlink()
-    for name, text in (("D11", D11), ("D14", D14)):
+    for name, text in PROGRAMS.items():
         filled(text)
         (USB / f"{name}.CAM").write_bytes((text.replace("\n", "\r\n") + "\r\n").encode("ascii"))
     (HERE / "CHECKLIST.md").write_text(CHECKLIST)

@@ -55,7 +55,7 @@ G40 and G41 cannot both read true here: C1 measured them R apart.
 | G74, G75 cut grooves | Fanuc, Haas | **differs:** not in a `.CAM` file | manual | |
 | G92 threads, one X a pass | Fanuc, SWI | not known | | only if G138 fails |
 | G76 threads in one block | Fanuc, Haas | **differs:** G138 is SWI's own. It cut a 3/4-20 2A to size; with no relief the thread fades out | metal, round 5 | |
-| The tool clears the thread on its way back | common | not known for a thread deeper than 0.050 | air, D6 | R6B, air run |
+| The tool clears the thread on its way back | common | not known for a thread deeper than 0.050 | air, round 3's inside thread | the lathe test Deep thread, air run |
 
 ## Operations
 

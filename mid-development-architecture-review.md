@@ -185,7 +185,7 @@ A planned operation then has one shape, written once: select → section → fra
 | Feature | Goes in |
 |---|---|
 | Left-hand tools | `Frame` flip in Z, `Tool.hand` |
-| Left-hand threads | `Thread.hand`; a `Stop` that says REV, if R6B shows REV works |
+| Left-hand threads | `Thread.hand`; a `Stop` that says REV, if the lathe test Left-hand thread by REV shows REV works |
 | Holder, chuck, live centre | More outlines in the one check step |
 | Tapping | `Tap` in the program, written by the control's writer |
 | Fanuc 6T | A second writer and profile; no operation changes |

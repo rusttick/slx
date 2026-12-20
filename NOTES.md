@@ -126,22 +126,42 @@ files its step left uncommitted.
 
 ## Refactor and FreeCAD versions
 
-The architecture is `doc/design2.md` in the fork and the order of work `doc/plan2.md`: guard rails (A), the tool
-as insert and holder with a maximum depth of cut (B), the frame (C), the chuck as a revolved body with its front on
-the stock's back end (D), left-hand tools (E), the live centre as a revolved body the user copies and changes (F), one program (G),
-layers (H), peck drilling (I, any time after B). Nothing of it is built. The first step is A1, a refusal of left-hand inserts. B1 is research: a holder
+The architecture is `doc/design2.md` in the fork and the order of work `doc/plan2.md`. Its stages are named: Guard rails,
+The tool (insert and holder with a maximum depth of cut), The frame, The chuck (a revolved body with its front on
+the stock's back end), Left-hand tools, The live centre (a revolved body the user copies and changes), One program,
+Layers, Peck drilling (any time after The tool). Every step and every lathe test has a name too, the same in plan2.md and in
+`machine-tests/`; nothing is called by a letter and number any more (user, 2026-12-20). `doc/audit.md` in the fork lists what is
+open in the two documents, each problem under a name, for the user to settle. Nothing of the plan is built. The first step is
+Refuse left-hand inserts. Tool research is a holder
 and a depth of cut for each of the 22 shipped tools, which wants the codes off the user's holders and bar. Decided by
 the user on 2026-12-19: a tool with no maximum depth of cut is refused; the chuck is at the stock's back end, no
 stick-out number; it is a revolved body like the centre, shipped as a cylinder 16 in across and 6 in long, and every
 lathe job has one; the centre comes after left-hand tools; nothing old is kept working: no old stored format, class path or
-property name is held for saved documents, and Profile and Chamfer go in step A10. Drilling: the user has one
-Morse taper holder with a drill chuck and hundreds of drills. Written into the design as my recommendation, not yet
-confirmed by the user: one drill model in the library; diameter, point angle, flute length and stick-out on each
-drill's own Tool Controller, typed in the operation's Tool tab; the hole and its pecks on the operation; pecks posted
+property name is held for saved documents, and Profile and Chamfer go in the step Profile and Chamfer removed. Drilling: the user has one
+holder with a drill chuck and hundreds of drills. Decided by the user on 2026-12-20, and in design2.md §5, §6, §8, §9,
+§11 and §17: a drill is three numbers on its Tool Controller (diameter, point angle, flute length), a tool number being
+one drill; the flute length is all the addon knows of how deep it may go, measured from the stock's Z max; its outline
+is worked out from the numbers and the ToolBit's shape is only its picture; a drill cuts stock only; nothing is typed
+for where a hole starts; the front plane is the job's Safe Height Offset in front of the stock's Z max, and every peck
+comes back to it; one cut is a peck as deep as the hole; a hole is posted as moves or as the control's G83, the
+operation's choice, and the panel shows the numbers the choice uses; as moves it is Z alone at X0, every move a feed and
+never a rapid: traverse feed down to the stand-off short of the stock left or of the last cut, cutting feed for the
+peck, traverse feed back out; X moves only between operations; REF POSN is about the tool's tip and the work only;
+through holes are allowed, and the chuck's model has a bore the size of the stock; no needle check on the axis; no
+extra M00 at a tool change. The control's cycle must be shown and simulated as the control runs it (user, 2026-12-20): the manual's 8.2 gives the DRILL event (rapid to X0 and Z RAPID, pecks, out to Z RAPID after each, or about 0.020 with Chip Break; the peck type is set at the control and stays), and round 6's drill-cycle tests ask for the rest: what a G83 and a G130 open as, the Z of each peck for each type, and where the rapid back in stops. plan2.md's Drill cycle model and Cycle as the operation's choice wait for that. Out of scope by the user's word (§17): form drills, a dwell, what holds a drill, what is
+in the chuck's bore, the tool post and what carries it. Written in from my proposals and not yet confirmed: the names
+traverse feed and stand-off; the traverse feed going to the stand-off short of the stock on the first peck too. Open by the user's word: the tailstock's body
+(design2.md §16), and how a boring bar leaves a bore, to be talked through after drilling. Pecks are posted
 as moves, since the control's peck style (variable, fixed, chip break) is set at the lathe and not by the file. `mid-development-architecture-review.md` holds what was found in the code and
 everything about stable FreeCAD beside the weekly builds (its section 5); where its order of work differs, plan2.md
-counts. Until A2 is built, a job must be recomputed after a change in the machine editor: the post writes the old
+counts. Until Stale-settings refusal is built, a job must be recomputed after a change in the machine editor: the post writes the old
 program without a warning.
+
+## The auto job (evaluated 2026-12-20, nothing built, nothing decided)
+
+The idea: a job made with all its operations, stopping only for a conflict or for what the model does not say. It was
+written up as `doc/autojob.md` in the fork, which is not there any more (looked for on 2026-12-20). Neither design2.md
+nor plan2.md was changed for it.
 
 ## Left-hand tools: how one is set at the lathe
 
@@ -181,10 +201,10 @@ changes is what comes after another operation: roughing after facing starts from
 cuts what the first left, a groove plunges from the stock as it is. A Turn Finish of picked faces starts its way in
 over the stock that is there, not over the part.
 
-Round 6, tried with a copy of `machine-tests/part.py` against the fork before and after: R6A has the same 55 events.
+Round 6, tried with a copy of `machine-tests/part.py` against the fork before and after: the turned part has the same 55 events.
 Its roughing and finishing start 0.020 in nearer, in front of the faced end (Z0.0710, not Z0.0909); three levels
 of rapids move by 0.0002 in, because the bar's radius is now taken from its outline and not from its bounding box;
-and it has the header line `(STOCK AT THE START: X0.900 ACROSS, ITS END AT Z0.020)`. R6B changes only by its header
+and it has the header line `(STOCK AT THE START: X0.900 ACROSS, ITS END AT Z0.020)`. The deep thread changes only by its header
 line, `X0.850 ACROSS, ITS END AT Z0.000`. The stock in the header has one decimal fewer than a size that is cut.
 
 Now refused, where it was posted before:
@@ -314,11 +334,11 @@ of step 12, is `long_thread_example.CAM`; `threading_insert_shapes.png` shows th
   every thread in the groove of the one before across the tool changes. Not measured yet. It took long to set up.
 - Ends In Material worked in every use.
 - Notes are to be discussed before anything is built from them.
-- Round 6 has not been run. The sheet is for the build above: bench questions first, R6A and R6B posted with the
+- Round 6 has not been run. The sheet is for the build above: bench questions first, the turned part and the deep thread posted with the
   Post Process dialog's ticks, the threading ToolBit's Width from the measured tool, Z set to +reach, Axial Min
   -0.7 on the thread.
 
-Not built: a shape for the user's own threading insert (waits for section 1 of the sheet), left-hand tools and
+Not built: a shape for the user's own threading insert (waits for the test Threading tool, measured), left-hand tools and
 their touch-off, internal and left-hand laydown presets, an operation for a form tool, knurling (TASKS.md 33).
 
 ## Never exercised by hand
@@ -393,7 +413,7 @@ plan's step 1, which changes no output. Its open decisions (section 7) are the u
   to 44 threads per inch).
 - The parting blade's reach: the preset says 13 mm, from the "-13" of its code. Not found in a catalogue.
 - The threading tool on its chuck side: how far from the tip's centre to the flat that is touched, and whether that
-  flat is the insert's or the holder's (section 1 of the sheet). The ToolBit's Width must be twice that, or the tool
+  flat is the insert's or the holder's (the test Threading tool, measured). The ToolBit's Width must be twice that, or the tool
   needs a shape of its own.
 - Is the Width of the user's threading ToolBit still the bundled 8 mm?
 - Knurling by cutting (TASKS.md 33): which patterns, and with which tool?
@@ -405,31 +425,36 @@ plan's step 1, which changes no output. Its open decisions (section 7) are the u
 
 Nothing in the fork is half done.
 
-A. **Round 6** is with the user (`machine-tests/CHECKLIST.md`). What FreeCAD can post the user sets up and posts; the checklist names
-   the operations, on the part `machine-tests/part.py` builds and tries. Programs written by hand have `<VARIABLES>` to fill in. The
-   user can paste posted files and PT4 text back. Still owed by the user: stock dimensions and a tool list, for **a bore and an
-   inside thread**. Do not write those tests before.
+- **Round 6** is with the user (`machine-tests/CHECKLIST.md`). Its tests are named for what they settle, and the sheet opens with
+  the list; `machine-tests/README.md` says which step of plan2.md each releases, and which tests wait. What FreeCAD can post the
+  user sets up and posts; the checklist names the operations, on the part `machine-tests/part.py` builds and tries
+  (`test_part.FCStd`). Programs written by hand have `<VARIABLES>` to fill in. The user can paste posted files and PT4 text back.
+  Still owed by the user: stock dimensions and a tool list, for **a bore and an inside thread**. Do not write those tests before.
+- Added to the sheet on 2026-12-20, not seen by the user at the lathe yet: Holder codes, Tool change watched, every peck type
+  run the same way, and three air runs "if there is time": Drill cycle, deeper hole (`DRILDEEP`), Pecks as moves (`PECKMOVE`),
+  Left-hand tool in the air (`LEFTAIR`). The expected DRO numbers of the last are worked out on paper from round 3's reading
+  of G40 with a nose radius.
 
 A live centre, the chuck and the toolholders wait for each other: the user wants no live centre until the chuck and
 the whole holders are modelled. With a centre in, today: keep Radius check at tool changes off, select faces in
 Turn Finish so that the front face is left alone, and use no Turn Face.
 
-0. The holder in the checks, a pass along the contour after roughing (tapers and arcs are left in steps now).
+- The holder in the checks, a pass along the contour after roughing (tapers and arcs are left in steps now).
    The user also asks for: left-hand tools, cutting away from the chuck, for Rough and Finish (the planner on the part turned end
    for end; the tip is on the +Z side, so the radius check and the tool type differ; needs a lathe test of the
    compensation; the tools are at hand and have presets; first a refusal, since Turn Rough now takes one toward
    the chuck); left-hand threads. Two ways. Spindle in REV, cut toward the chuck by a left-hand tool
-   upside down: the path, the checks and Ends In Material stay as they are; waits for R6B in REV. Or spindle forward, cut
-   from the chuck end: waits for D11, and needs a relief at the chuck end to start in. The first if the control runs it.
+   upside down: the path, the checks and Ends In Material stay as they are; waits for the test Left-hand thread by REV. Or spindle forward, cut
+   from the chuck end: waits for the test Thread away from the chuck, and needs a relief at the chuck end to start in. The first if the control runs it.
    The operator's key sets the direction (manual 4.12), not the file, so a file for REV needs a stop that says so.
-   Tapping: the TAP event is for a floating holder (manual 8.10) and no listed code makes one; waits for D14 and the
-   typed TAP event.
-1. After R6B: threads as a helix in the simulator, with the measured end of a pass. Needs stock
+   Tapping: the TAP event is for a floating holder (manual 8.10) and no listed code makes one; waits for the tests Tap cycle opened
+   and Tap event typed in.
+- After the deep thread is cut: threads as a helix in the simulator, with the measured end of a pass. Needs stock
    that varies round the spindle (a radius per angle and Z over the thread; a prototype cut one in
    0.13 s), a mesh that is not a revolved profile, and machine settings for the pause at the end of a
    pass, the pull-out speed and the control's pass depths. The run-out check then uses the same.
-2. Sketch input. A sketch revolved in a Body already works; this is for a bare sketch.
-3. Later: setup sheet, drill and bore cycles, feeds-and-speeds provider, a Thread
+- Sketch input. A sketch revolved in a Body already works; this is for a bare sketch.
+- Later: setup sheet, drill and bore cycles, feeds-and-speeds provider, a Thread
    operation filled from a PartDesign Hole.
 
 Cut to size so far: a diameter, a face, 45 and 30 degree tapers (round 4), a shoulder, arcs both ways, a 3/4-20 2A thread that
@@ -439,33 +464,34 @@ fades out in material (round 5). Bores, grooves, inside threads and threads deep
 
 Results so far are in `machine-tests/results/round3/notes.md`, `round4/notes.md` and `round5/notes.md`. Left in `machine-tests/CHECKLIST.md`:
 
-- R6A: one part faced, roughed, finished on picked faces and grooved with the parting tool. Is the mark in the centre of the face gone?
-- R6B, saved as PT4: is there a POSITION after the THREAD (below)?
-- R6B, air run by handwheel (TRAKing): how far a pass pulls out. The manual says 0.050 in; D6 fits 0.050 from the pass.
+- Turned part: one part faced, roughed, finished on picked faces and grooved with the parting tool. Is the mark in the centre of the face gone?
+- Deep thread, saved as PT4: is there a POSITION after the THREAD (below)?
+- Deep thread, air run by handwheel (TRAKing): how far a pass pulls out. The manual says 0.050 in; round 3's inside thread in the air fits 0.050 from the pass.
   If so, a thread deeper than that (coarser than about 15 per inch) is dragged through on the way back.
   Then the post must refuse it or find another cycle: now it only warns.
-- R6B, opened and air run: whether the control takes 16 passes. The manual allows 1 to 99 (8.7) and 4 and 8 have been seen.
+- Deep thread, opened and air run: whether the control takes 16 passes. The manual allows 1 to 99 (8.7) and 4 and 8 have been seen.
   The user cut an M8 with 16 and saw chips like those of 8; with passes of equal volume that is also what 16 would give
   (the first pass 0.71 as deep, later chips as wide and half as thick). The event's # PASSES, a count and the X of
   the first pass tell.
-- R6B, cut: whether passes at a plunge angle run past Z END (`thread_infeed_overruns`, assumed true).
-- R6B in REV, and D11, in the air: which way the control can cut a left-hand thread. If REV runs, a cut still has to show
+- Deep thread, cut: whether passes at a plunge angle run past Z END (`thread_infeed_overruns`, assumed true).
+- Left-hand thread by REV and Thread away from the chuck, in the air: which way the control can cut a left-hand thread. If REV runs, a cut still has to show
   that the passes fall in one groove.
-- D14, opened: whether G84 makes a TAP event. A TAP event typed in, run in the air and saved as PT4: whether its feed
+- Tap cycle opened: whether G84 makes a TAP event. Tap event typed in: a TAP event, run in the air and saved as PT4: whether its feed
   follows the spindle, who reverses the spindle, and its record in the file.
-- Section 1 of the sheet, at the bench: the long thread the user cut by hand on 2026-12-18. Where its last
+- Long thread, measured, at the bench: the long thread the user cut by hand on 2026-12-18. Where its last
   thread ends against its Z END, and whether the groove is wider in the first section than in the last.
-- Section 1: the threading tool's flat-to-tip distance, tooth width and height. Section 2: the control's 13 tool types,
-  and where its pictures put SET Z for a threading tool and a left-hand tool.
-- In no file: a bore (G42 toward the chuck) and an inside thread, see A above. Whether the end of a thread pass takes a time or a
-  part of a turn: cut R6B again at half the RPM and compare the fades.
+- Threading tool, measured: its flat-to-tip distance, tooth width and height. Parting blade depth. Holder codes. Tool types:
+  the control's 13 tool types, and where its pictures put SET Z for a threading tool and a left-hand tool.
+- The drill-cycle tests, Pecks as moves, Tool change watched and Left-hand tool in the air: see `machine-tests/README.md`.
+- In no file: a bore (G42 toward the chuck) and an inside thread, see Next development steps. Whether the end of a thread pass takes a time or a
+  part of a turn: the waiting test Thread fade at half the RPM, the deep thread cut again at half the RPM, the fades compared.
 
-After a thread the tool is at the major diameter at Z BEGIN, and a G00 back to where the G00 before it went makes no event (D5). The
+After a thread the tool is at the major diameter at Z BEGIN, and a G00 back to where the G00 before it went makes no event (round 3, a posted finish and G138 thread opened). The
 post now goes straight out beside the stock instead (`_around_to_thread`), which is another place. Round 6 asks: is the event after THREAD a POSITION with the X of the last G00? If it is not there, the
 control drops every G00 after a thread, and the next move is a diagonal from the thread. Drawn by the model only
 (`tests/freecad/test_after_thread.py`).
 
-Which answers are machine settings is in `machine-tests/CHECKLIST.md`, in section 7. Once an answer
+Which answers are machine settings is in `machine-tests/CHECKLIST.md`, under Answers that go straight into the addon. Once an answer
 is in, put it in the fork's profile as well: the default, its source, and `known`, which the machine editor shows. Then
 tick the feature in the fork's README, under Status, if nothing about it is open any more. Not asked: an arc of exactly 180° (the
 fork never writes one).
@@ -557,7 +583,7 @@ panel closed during a drag. The user does not want time spent on it.
   it as contact, with 0.03 mm it passes; `SHOULDER_ROOM` adds 0.1 mm.
 - **The middle of a relief is not always safe**: on `thread_od` the insert's flank would touch
   the shoulder behind the relief if the deepest passes overrun Z END as assumed, so the face
-  gives Z-1.2074, not the middle at Z-1.2213. With a plunge angle of 0, or once R6B shows no
+  gives Z-1.2074, not the middle at Z-1.2213. With a plunge angle of 0, or once the deep thread shows no
   overrun (`thread_infeed_overruns`), it is the middle. A final depth typed by hand has no such
   check. The numbers were for a thread cut to the basic minor diameter; with a class and a
   0.4 mm tip the end is Z-1.1991.

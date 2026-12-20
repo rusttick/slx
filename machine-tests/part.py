@@ -2,7 +2,7 @@
 
     <FreeCAD's freecadcmd> machine-tests/part.py
 
-Writes machine-tests/round6_part.FCStd: the body alone, for the operator to set up in FreeCAD. The job made from it here
+Writes machine-tests/test_part.FCStd: the body alone, for the operator to set up in FreeCAD. The job made from it here
 only prints what generate.py and the checklist rest on; its tools' sizes are guesses. The fork is expected beside
 this repository, in ../TurningAddon, and installed in FreeCAD.
 """
@@ -43,13 +43,13 @@ PROFILE = [(0, 0), (THREAD / 2 - CHAMFER, 0), (THREAD / 2, -CHAMFER), (THREAD / 
 
 
 def build():
-    document = FreeCAD.newDocument("round6_part")
+    document = FreeCAD.newDocument("test_part")
     outline = make_parts.Profile(*PROFILE[0])
     for point in PROFILE[1:]:
         outline.line(*point)
     make_parts.revolve(document, make_parts.new_body(document), outline)
     make_parts.HERE = str(HERE)
-    make_parts.save(document, "round6_part")
+    make_parts.save(document, "test_part")
     return document
 
 
@@ -72,7 +72,7 @@ def post(job, operations):
 
 
 def main(tpi, width=0.0866, tip=0.0025):
-    document = FreeCAD.getDocument("round6_part") if "round6_part" in FreeCAD.listDocuments() else build()
+    document = FreeCAD.getDocument("test_part") if "test_part" in FreeCAD.listDocuments() else build()
     job = PathJob.Create("Job", [document.Body], None)
     job.Machine = MACHINE
     insert = add_tool(job, bit="vnmg_mvjnr", number=2)
@@ -107,7 +107,7 @@ def main(tpi, width=0.0866, tip=0.0025):
         if hasattr(operation, "NotReached"):
             print("=", operation.Label, "not reached:", repr(operation.NotReached))
     print("= finish faces", finish.Base[0][1], "depths of cut", rough.PassOffset, "thread", thread.Proxy.face_summary(thread))
-    files = {"R6A": post(job, [face, rough, finish, groove]), "R6B": post(job, [thread])}
+    files = {"TURNPART": post(job, [face, rough, finish, groove]), "DEEPTHRD": post(job, [thread])}
     for name, text in files.items():
         found = events(text)
         print(f"= {name}: {len(found)} events, {[event.kind for event in found][-8:]}")

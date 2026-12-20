@@ -147,8 +147,8 @@ exceptions match: the grooving tool has R 0 and is programmed by its corner, and
 own event. Whether R affects a THREAD event on the ProtoTRAK is not documented.
 
 The manual's sample cuts a 1-8 inside thread 0.0625 in deep per side [7, §13 step 8], deeper than the 0.050 in
-pull-out. That suggests the tool does clear such a thread, but D6 pointed the other way. The air run of R6B is
-still needed.
+pull-out. That suggests the tool does clear such a thread, but round 3's inside thread in the air pointed the other way. The air
+run of the lathe test Deep thread is still needed.
 
 ## 7. Checking the radius
 

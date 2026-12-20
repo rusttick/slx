@@ -31,7 +31,7 @@ for diameters, faces, tapers and arcs (`turning_baseline.md`).
 | 19 | Live centre: keep every operation and the radius check clear of it | after the chuck and whole toolholders are modelled |
 | 14 | Left-hand tools, cutting away from the chuck | can start; needs a lathe test of G42 away from the chuck; the tools are at hand |
 | 39 | Tool presets: VNMG in MVJNL, WNMG in MWLNL | built; the codes are taken, not read off the holders; no operation cuts with them, and Turn Rough does not refuse them |
-| 15 | Left-hand threads | after R6B in REV and D11 |
+| 15 | Left-hand threads | after the lathe tests Left-hand thread by REV and Thread away from the chuck |
 | 23 | G40 after every pass: a machine setting, also in the Post Process dialog, off by default | done |
 | 28 | Stock passed on: every operation starts from what the ones before it leave; any body as stock | built; opened only by script; nothing cut |
 | 29 | A path is drawn from its own first move, not from the origin; no "not posted" note in the Post Process dialog | built; seen off screen only |
@@ -54,7 +54,7 @@ knurl a groove along Z at many angles of the spindle. The control's THREAD event
 
 Waits for:
 
-- left-hand threads (15), so for round 6's R6B in REV and D11;
+- left-hand threads (15), so for round 6's Left-hand thread by REV and Thread away from the chuck;
 - more starts than ten: whether a thread begun at another Z BEGIN, by a part of the pitch, falls between the others.
   A lathe test;
 - a lead of many times the groove's width: how fast the slide may go at the lowest spindle speed, 150 RPM;

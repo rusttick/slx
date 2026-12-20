@@ -6,9 +6,9 @@ Writes machine-tests/posted/*.CAM exactly as the fork's post processor returns t
 is expected beside this repository, in ../TurningAddon, and installed in FreeCAD. Run it again
 when the fork's output changes, then run generate.py.
 
-D10  a whole stud, fixture thread_od: face, rough, groove, finish and a 1-8 UNC-2A thread.
-D13  fixture c2_profile with the tool that has cut so far, T2 with a 0.8 mm nose: face, rough and finish.
-     Both kinds of arc and a face cut from the centre out.
+STUD     a whole stud, fixture thread_od: face, rough, groove, finish and a 1-8 UNC-2A thread.
+ARCPROF  fixture c2_profile with the tool that has cut so far, T2 with a 0.8 mm nose: face, rough and finish.
+         Both kinds of arc and a face cut from the centre out.
 """
 
 import sys
@@ -36,7 +36,7 @@ def cylinder(shape, radius):
                 if isinstance(face.Surface, Part.Cylinder) and abs(face.Surface.Radius - radius) < 1e-6)
 
 
-def d10():
+def stud():
     document = open_fixture("thread_od")
     job, _ = make_job(document)
     job.Machine = MACHINE
@@ -73,7 +73,7 @@ def d10():
     return text
 
 
-def d13():
+def arc_profile():
     from PathTurnScripts.PathTurnBase import ensure_turning_spindle_properties
 
     document = open_fixture("c2_profile")
@@ -91,8 +91,8 @@ def d13():
     for operation in operations:
         operation.Proxy.execute(operation)
     box = job.Stock.Shape.BoundBox
-    print(f"D13 stock: diameter {box.XLength / IN:.4f}, Z {box.ZMin / IN:.4f} to {box.ZMax / IN:.4f}")
-    print("D13 not reached:", repr(operations[1].NotReached))
+    print(f"ARCPROF stock: diameter {box.XLength / IN:.4f}, Z {box.ZMin / IN:.4f} to {box.ZMax / IN:.4f}")
+    print("ARCPROF not reached:", repr(operations[1].NotReached))
     processor = PostProcessorFactory.get_post_processor({"job": job, "operations": operations}, "prototrak")
     processor._machine = shipped_machine()
     ((_, text),) = processor.export2()
@@ -101,6 +101,6 @@ def d13():
 
 
 OUT.mkdir(exist_ok=True)
-(OUT / "D10.CAM").write_bytes(d10().encode("ascii"))
-(OUT / "D13.CAM").write_bytes(d13().encode("ascii"))
+(OUT / "STUD.CAM").write_bytes(stud().encode("ascii"))
+(OUT / "ARCPROF.CAM").write_bytes(arc_profile().encode("ascii"))
 print("wrote", ", ".join(sorted(path.name for path in OUT.iterdir())), flush=True)
